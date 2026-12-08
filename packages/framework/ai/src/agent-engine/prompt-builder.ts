@@ -51,19 +51,20 @@ export function fitMessagesToBudget(
   const fitted: ChatMessage[] = [];
 
   for (let i = messages.length - 1; i >= 0; i--) {
-    const msgTokens = estimateTokenCount(messages[i].content);
+    const msg = messages[i]!;
+    const msgTokens = estimateTokenCount(msg.content);
     if (totalTokens + msgTokens > availableTokens) {
       if (fitted.length === 0) {
         // 至少保留最后一条（截断内容）
-        const truncated = messages[i].content.slice(
+        const truncated = msg.content.slice(
           0,
           Math.floor(availableTokens * 2),
         );
-        fitted.unshift({ ...messages[i], content: truncated + "...[已截断]" });
+        fitted.unshift({ ...msg, content: truncated + "...[已截断]" });
       }
       break;
     }
-    fitted.unshift(messages[i]);
+    fitted.unshift(msg);
     totalTokens += msgTokens;
   }
 

@@ -165,7 +165,8 @@ function serverResponseToWebResponse(res: ServerResponse): Response {
   }
 
   if (bodyData) {
-    return new Response(bodyData, { status, headers: webHeaders });
+    // new Uint8Array 拷贝到独立 ArrayBuffer，保证类型上可赋值给 BodyInit
+    return new Response(new Uint8Array(bodyData), { status, headers: webHeaders });
   }
   return new Response(null, { status, headers: webHeaders });
 }

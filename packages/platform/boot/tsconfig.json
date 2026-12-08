@@ -18,12 +18,15 @@
     "outDir": "dist",
     "rootDir": "src",
     "paths": {
-      "@ventostack/core": ["../../../core/src/index.ts"],
-      "@ventostack/database": ["../../../database/src/index.ts"],
-      "@ventostack/cache": ["../../../cache/src/index.ts"],
-      "@ventostack/auth": ["../../../auth/src/index.ts"],
-      "@ventostack/events": ["../../../events/src/index.ts"],
-      "@ventostack/observability": ["../../../observability/src/index.ts"],
+      "@ventostack/core": ["../../../packages/framework/core/src/index.ts"],
+      "@ventostack/database": ["../../../packages/framework/database/src/index.ts"],
+      "@ventostack/cache": ["../../../packages/framework/cache/src/index.ts"],
+      "@ventostack/auth": ["../auth/src/index.ts"],
+      "@ventostack/events": ["../../../packages/framework/events/src/index.ts"],
+      "@ventostack/observability": ["../../../packages/framework/observability/src/index.ts"],
+      "@ventostack/ai": ["../../../packages/framework/ai/src/index.ts"],
+      "@ventostack/ai-context": ["../ai-context/src/index.ts"],
+      "@ventostack/ai-channel": ["../ai-channel/src/index.ts"],
       "@ventostack/system": ["../system/src/index.ts"],
       "@ventostack/gen": ["../gen/src/index.ts"],
       "@ventostack/monitor": ["../monitor/src/index.ts"],
@@ -32,8 +35,7 @@
       "@ventostack/workflow": ["../workflow/src/index.ts"],
       "@ventostack/oss": ["../oss/src/index.ts"],
       "@ventostack/scheduler": ["../scheduler/src/index.ts"],
-      "@ventostack/oauth": ["../oauth/src/index.ts"],
-      "@ventostack/ai-context": ["../ai-context/src/index.ts"]
+      "@ventostack/oauth": ["../oauth/src/index.ts"]
     }
   }
 }

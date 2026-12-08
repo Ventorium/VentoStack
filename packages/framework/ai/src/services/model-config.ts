@@ -66,7 +66,8 @@ export function createModelConfigService(deps: { db: Database }): ModelConfigSer
       `SELECT config_value FROM ai_config WHERE config_key = $1`,
       [`${CONFIG_KEY_PREFIX}${purpose}`],
     ) as Array<Record<string, unknown>>;
-    return rows.length > 0 ? (rows[0].config_value as string) : null;
+    const first = rows[0];
+    return first ? (first.config_value as string) : null;
   }
 
   async function set(purpose: string, modelId: string): Promise<void> {
@@ -113,6 +114,7 @@ export function createModelConfigService(deps: { db: Database }): ModelConfigSer
 
     if (rows.length === 0) return null;
     const r = rows[0];
+    if (!r) return null;
     return {
       modelId: r.model_id as string,
       displayName: (r.display_name as string) ?? null,

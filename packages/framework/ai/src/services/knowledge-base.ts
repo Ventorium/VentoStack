@@ -4,7 +4,7 @@
  */
 import type { Database } from "@ventostack/database";
 import type { Cache } from "@ventostack/cache";
-import type { EventBus } from "@ventostack/events";
+import { defineEvent, type EventBus } from "@ventostack/events";
 
 export interface KnowledgeBaseItem {
   id: string;
@@ -55,7 +55,7 @@ export function createKnowledgeBaseCrudService(deps: KnowledgeBaseCrudDeps) {
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [id, params.name, params.description ?? null, params.basePath, params.tenantId, params.userId],
     );
-    await eventBus?.emit("ai.kb.created", { id, tenantId: params.tenantId });
+    await eventBus?.emit(defineEvent("ai.kb.created"), { id, tenantId: params.tenantId });
     return { id };
   }
 
@@ -128,7 +128,7 @@ export function createKnowledgeBaseCrudService(deps: KnowledgeBaseCrudDeps) {
       [id, tenantId],
     );
     await cache?.del(`ai:kb:${id}:*`).catch(() => {});
-    await eventBus?.emit("ai.kb.deleted", { id, tenantId });
+    await eventBus?.emit(defineEvent("ai.kb.deleted"), { id, tenantId });
   }
 
   // ---- 文档管理 ----

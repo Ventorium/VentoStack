@@ -121,7 +121,8 @@ export function createSkillStoreService(): SkillStoreService {
       `${SKILLHUB_API}/api/skills?${params}`,
     );
 
-    const skills: StoreSearchResult[] = (data.data?.skills ?? []).map((s: Record<string, unknown>) => ({
+    const rawSkills = (data.data?.skills ?? []) as Array<Record<string, unknown>>;
+    const skills: StoreSearchResult[] = rawSkills.map((s) => ({
       slug: s.slug as string,
       name: s.name as string,
       description: s.description as string,
@@ -186,7 +187,8 @@ export function createSkillStoreService(): SkillStoreService {
     const data = await fetchJSON<{ files: unknown[] }>(
       `${SKILLHUB_API}/api/v1/skills/${encodeURIComponent(slug)}/files?version=${encodeURIComponent(version)}`,
     );
-    return (data.files ?? []).map((f: Record<string, unknown>) => ({
+    const files = (data.files ?? []) as Array<Record<string, unknown>>;
+    return files.map((f) => ({
       path: f.path as string,
       sha256: f.sha256 as string,
       size: Number(f.size ?? 0),
@@ -223,7 +225,8 @@ export function createSkillStoreService(): SkillStoreService {
     const data = await fetchJSON<{ items: unknown[] }>(
       `${SKILLHUB_API}/api/v1/skills/${encodeURIComponent(slug)}/recommendations?pageSize=${pageSize}`,
     );
-    return (data.items ?? []).map((r: Record<string, unknown>) => ({
+    const items = (data.items ?? []) as Array<Record<string, unknown>>;
+    return items.map((r) => ({
       slug: r.slug as string,
       displayName: r.displayName as string,
       summary: (r.summaryZh as string) ?? (r.summary as string) ?? "",

@@ -63,7 +63,7 @@ function trimMarkdownContent(text: string, maxChars: number = DEFAULT_MAX_CHARS)
   // 1. 跳过 Jina 元数据头（前几行通常是 Title / URL Source / Published Time 等）
   let startIdx = 0;
   for (let i = 0; i < Math.min(10, lines.length); i++) {
-    const line = lines[i].trim();
+    const line = (lines[i] ?? "").trim();
     if (
       line.startsWith("Title:") ||
       line.startsWith("URL Source:") ||
@@ -84,14 +84,14 @@ function trimMarkdownContent(text: string, maxChars: number = DEFAULT_MAX_CHARS)
   let inCodeBlock = false;
 
   for (let i = startIdx; i < lines.length; i++) {
-    const line = lines[i];
+    const line = lines[i] ?? "";
 
     // 跟踪代码块状态
     if (line.trim().startsWith("```")) inCodeBlock = !inCodeBlock;
 
     // 跳过纯空行（连续空行只保留一个）
     if (!line.trim()) {
-      if (kept.length > 0 && kept[kept.length - 1].trim()) {
+      if (kept.length > 0 && (kept[kept.length - 1] ?? "").trim()) {
         kept.push("");
       }
       continue;
@@ -124,7 +124,7 @@ function trimMarkdownContent(text: string, maxChars: number = DEFAULT_MAX_CHARS)
       if (remaining > 100) {
         kept.push(line.slice(0, remaining) + "...");
       }
-      kept.push("\\n[内容已截断，共 " + lines.length + " 行]");
+      kept.push("\n[内容已截断，共 " + lines.length + " 行]");
       break;
     }
 
@@ -132,7 +132,7 @@ function trimMarkdownContent(text: string, maxChars: number = DEFAULT_MAX_CHARS)
     chars += line.length + 1;
   }
 
-  return kept.join("\\n").trim();
+  return kept.join("\n").trim();
 }
 
 export function createWebFetchTool(options: WebFetchToolOptions = {}) {

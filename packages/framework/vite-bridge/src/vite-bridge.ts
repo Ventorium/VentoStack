@@ -79,7 +79,7 @@ export async function createViteBridge(options: ViteBridgeOptions): Promise<Vite
   // 4. Vite 插件：修复 HMR 客户端中的 0.0.0.0 为 location.hostname
   const fixHmrHostPlugin: Record<string, unknown> = {
     name: "vite-bridge:fix-hmr-host",
-    configureServer(server: { middlewares: { use: (path: string, handler: (req: { url: string }, res: { writeHead: (s: number, h: Record<string, string>) => void; end: (body: string) => void }, next: () => void) => void) => void } }) {
+    configureServer(server: { middlewares: { use: (path: string, handler: (req: { url: string }, res: { writeHead: (s: number, h: Record<string, string>) => void; end: (body?: string) => void }, next: () => void) => void) => void } }) {
       server.middlewares.use("/@vite/client", (req, res, next) => {
         // 拦截 /@vite/client 请求，在响应中将 0.0.0.0 替换为 location.hostname
         const originalEnd = res.end.bind(res);
@@ -147,7 +147,7 @@ export async function createViteBridge(options: ViteBridgeOptions): Promise<Vite
     },
 
     /** fetch 回退处理器 */
-    async fetchFallback(request: Request, _server: Server): Promise<Response | null> {
+    async fetchFallback(request: Request, _server: Server<unknown>): Promise<Response | null> {
       if (closed) return null;
 
       // 跳过指定前缀路径

@@ -19,8 +19,8 @@ export function parseMarkdown(content: string): ParsedMarkdown {
   // 解析 frontmatter（--- 包围的区域）
   const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
   if (fmMatch) {
-    const fmContent = fmMatch[1];
-    body = fmMatch[2];
+    const fmContent = fmMatch[1] ?? "";
+    body = fmMatch[2] ?? "";
 
     // 简单的 YAML 解析（支持 key: value 格式）
     for (const line of fmContent.split("\n")) {
@@ -60,7 +60,7 @@ export function extractWikiLinks(content: string): string[] {
   let match;
 
   while ((match = linkRegex.exec(content)) !== null) {
-    const link = match[1].trim();
+    const link = (match[1] ?? "").trim();
     if (link && !links.includes(link)) {
       links.push(link);
     }

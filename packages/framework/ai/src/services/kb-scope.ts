@@ -4,7 +4,7 @@
  * 所有查询强制 tenant_id + scope 过滤
  */
 import type { Database } from "@ventostack/database";
-import type { EventBus } from "@ventostack/events";
+import { type EventBus, defineEvent } from "@ventostack/events";
 
 export type KBScope = "global" | "personal" | "department";
 
@@ -109,7 +109,7 @@ export function createScopedKBService(deps: ScopedKBDeps) {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [id, params.name, params.description ?? null, params.basePath, params.scope, params.ownerId ?? null, params.tenantId, params.userId],
     );
-    await eventBus?.emit("ai.kb.created", { id, scope: params.scope, tenantId: params.tenantId });
+    await eventBus?.emit(defineEvent("ai.kb.created"), { id, scope: params.scope, tenantId: params.tenantId });
     return { id };
   }
 
@@ -122,7 +122,7 @@ export function createScopedKBService(deps: ScopedKBDeps) {
 
   async function getById(id: string, tenantId: string): Promise<ScopedKBItem | null> {
     const rows = await db.raw(`SELECT * FROM ai_knowledge_base WHERE id = $1 AND tenant_id = $2`, [id, tenantId]) as Array<Record<string, unknown>>;
-    return rows.length > 0 ? mapKB(rows[0]) : null;
+    return rows[0] ? mapKB(rows[0]) : null;
   }
 
   // 部门知识库：获取有知识库的部门列表

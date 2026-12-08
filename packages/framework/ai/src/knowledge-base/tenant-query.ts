@@ -80,7 +80,7 @@ export function createTenantQuery(db: Database, tenantId: string): TenantQuery {
     conditions: Record<string, unknown> = {},
   ): Promise<T | null> {
     const rows = await select<T>(table, conditions);
-    return rows.length > 0 ? rows[0] : null;
+    return rows[0] ?? null;
   }
 
   async function insert(

@@ -13,7 +13,7 @@ import { join } from 'node:path';
  */
 import { createRouter } from '@ventostack/core';
 import type { Middleware, Router } from '@ventostack/core';
-import type { EventBus } from '@ventostack/events';
+import { type EventBus, defineEvent } from '@ventostack/events';
 import { AIGatewayError } from './errors';
 
 import type { ConfigEncryptor } from '@ventostack/core';
@@ -811,7 +811,7 @@ export function createAIModule(deps: AIModuleDeps): AIModule {
   const skillManager = deps.skillDirs ? createSkillManager({ dirs: deps.skillDirs }) : undefined;
   const skillStoreService = createSkillStoreService();
   const skillService = createSkillService({
-    db,
+    db: runtimeDb,
     eventBus,
     storeService: skillStoreService,
     storagePath: `${storagePath}/skills`,
@@ -1059,7 +1059,7 @@ export function createAIModule(deps: AIModuleDeps): AIModule {
   });
   const agentCrudService: AgentCrudService = {
     create: (params) =>
-      agentDbService.create(params as Parameters<typeof agentDbService.create>[0]),
+      agentDbService.create(params as unknown as Parameters<typeof agentDbService.create>[0]),
     getById: (id, tenantId) =>
       agentDbService.getById(id, tenantId).then((item): AgentConfig | null => {
         if (!item) return null;
@@ -1235,7 +1235,7 @@ export function createAIModule(deps: AIModuleDeps): AIModule {
 
   // Expert 服务（数据目录独立于 storagePath 约定：专用卷 /app/data/experts；须在 agentLoop 之前创建供 resolveExpert 闭包引用）
   const expertService = createExpertService({
-    db,
+    db: runtimeDb,
     eventBus,
     dataDir: deps.expertDataDir ?? `${storagePath}/experts`,
     ...(deps.expertHubBaseUrl ? { hubBaseUrl: deps.expertHubBaseUrl } : {}),
@@ -1945,15 +1945,11 @@ export function createAIModule(deps: AIModuleDeps): AIModule {
                 content:
                   '你是会话标题生成器。根据以下对话内容生成一个不超过20字的中文标题，只输出标题本身，不要输出任何其他内容、引号或解释。',
               },
-              ...history,
+              ...(history as import('./llm-gateway/types').ChatMessage[]),
             ],
           });
-          const title = result.content
-            .trim()
-            .replace(/^[「『"'“”]+|[」』"'“”]+$/g, '')
-            .split('\n')[0]
-            .slice(0, 20)
-            .trim();
+          const rawTitle = (result.content ?? '').trim().replace(/^[「『"'“”]+|[」』"'“”]+$/g, '');
+          const title = (rawTitle.split('\n')[0] ?? '').slice(0, 20).trim();
           if (!title) return null;
           await memory.renameSession(sessionId, { tenantId, userId }, title);
           return title;
@@ -1966,8 +1962,8 @@ export function createAIModule(deps: AIModuleDeps): AIModule {
   );
 
   // Skill 服务
-  const modelConfigService = createModelConfigService({ db });
-  const scopedKBService = createScopedKBService({ db, eventBus });
+  const modelConfigService = createModelConfigService({ db: runtimeDb });
+  const scopedKBService = createScopedKBService({ db: runtimeDb, eventBus });
 
   // Skill 路由
   const skillRouter = createSkillRoutes(skillService, skillStoreService, authMiddleware, perm, {
@@ -2152,7 +2148,7 @@ export function createAIModule(deps: AIModuleDeps): AIModule {
 
       // 注册事件监听
       if (eventBus) {
-        eventBus.on('ai.kb.updated', async (_data: { kbId: string }) => {
+        eventBus.on(defineEvent<{ kbId: string }>('ai.kb.updated'), async (_data) => {
           // 清除相关缓存
         });
       }

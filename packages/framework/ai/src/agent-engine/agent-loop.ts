@@ -357,6 +357,8 @@ export interface AgentConfig {
   requiresVirtualEnvironment?: boolean;
   networkEnabled?: boolean;
   sandboxStatus?: string;
+  /** 上下文采集开关（DB ai_agent.context_collection_enabled）：随 getById 详情返回供编辑弹窗回填，引擎本身不消费 */
+  contextCollectionEnabled?: boolean;
 }
 
 export interface AgentCrudService {
@@ -910,7 +912,7 @@ async function executeToolCallsSequential(
   context: AgentContext,
   assistantMessage: AgentEventMessage,
   toolCalls: Array<{ id: string; name: string; arguments: Record<string, unknown> }>,
-  preparedList: PrepareResult[],
+  preparedList: Array<PreparedToolCall | ImmediateResult>,
   afterToolCall: AgentLoopConfig['afterToolCall'],
   emit: (event: Parameters<AgentEventEmitter['emit']>[0], signal?: AbortSignal) => Promise<void>,
   signal?: AbortSignal,
@@ -977,7 +979,7 @@ async function executeToolCallsParallel(
   context: AgentContext,
   assistantMessage: AgentEventMessage,
   toolCalls: Array<{ id: string; name: string; arguments: Record<string, unknown> }>,
-  preparedList: PrepareResult[],
+  preparedList: Array<PreparedToolCall | ImmediateResult>,
   afterToolCall: AgentLoopConfig['afterToolCall'],
   emit: (event: Parameters<AgentEventEmitter['emit']>[0], signal?: AbortSignal) => Promise<void>,
   signal?: AbortSignal,
@@ -1953,7 +1955,7 @@ ${memberList}
 
           // 执行工具（使用运行时工具集，动态引入的工具可被调用）
           // prepare 阶段：参数校验 / beforeToolCall / 审批请求创建
-          const preparedList: PrepareResult[] = [];
+          const preparedList: Array<PreparedToolCall | ImmediateResult> = [];
           for (const tc of validToolCalls) {
             let prepared = await prepareToolCall(
               context,

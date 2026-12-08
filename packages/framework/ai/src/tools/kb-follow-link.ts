@@ -57,7 +57,9 @@ export function createKBFollowLinkTool(deps: KBFollowLinkToolDeps) {
       // 尝试 grep 搜索链接标题
       const searchResults = await kbService.grep(kbId, normalizedLink, undefined, tenantId, 1);
       if (searchResults.length > 0) {
-        const result = await kbService.cat(kbId, searchResults[0].path, tenantId);
+        // 长度已检查，运行时必有元素
+        const first = searchResults[0]!;
+        const result = await kbService.cat(kbId, first.path, tenantId);
         if (result) return result;
       }
 

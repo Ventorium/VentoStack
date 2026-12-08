@@ -6,7 +6,7 @@ import { dirname, join, resolve, sep } from 'node:path';
  * 数据存储在 ai_skill 表，安装时从 skillhub 下载 zip 并解压
  */
 import type { Database } from '@ventostack/database';
-import type { EventBus } from '@ventostack/events';
+import { type EventBus, defineEvent } from '@ventostack/events';
 import { readZipEntries } from '@ventostack/file2md';
 import { createSkillStoreService } from './skill-store';
 import type { SkillStoreService } from './skill-store';
@@ -144,7 +144,7 @@ export function createSkillService(deps: SkillServiceDeps) {
       id,
       tenantId,
     ])) as Array<Record<string, unknown>>;
-    return rows.length > 0 ? mapSkill(rows[0]) : null;
+    return rows[0] ? mapSkill(rows[0]) : null;
   }
 
   async function getBySlug(slug: string, tenantId: string): Promise<SkillItem | null> {
@@ -152,7 +152,7 @@ export function createSkillService(deps: SkillServiceDeps) {
       slug,
       tenantId,
     ])) as Array<Record<string, unknown>>;
-    return rows.length > 0 ? mapSkill(rows[0]) : null;
+    return rows[0] ? mapSkill(rows[0]) : null;
   }
 
   async function setEnabled(id: string, tenantId: string, enabled: boolean): Promise<void> {
@@ -167,7 +167,7 @@ export function createSkillService(deps: SkillServiceDeps) {
         [id, tenantId],
       );
     }
-    await eventBus?.emit('ai.skill.updated', { id, enabled, tenantId });
+    await eventBus?.emit(defineEvent('ai.skill.updated'), { id, enabled, tenantId });
   }
 
   async function uninstall(id: string, tenantId: string): Promise<void> {
@@ -195,7 +195,7 @@ export function createSkillService(deps: SkillServiceDeps) {
       [id, tenantId],
     );
     await db.raw('DELETE FROM ai_skill WHERE id = $1 AND tenant_id = $2', [id, tenantId]);
-    await eventBus?.emit('ai.skill.uninstalled', { id, slug: skill.slug, tenantId });
+    await eventBus?.emit(defineEvent('ai.skill.uninstalled'), { id, slug: skill.slug, tenantId });
   }
 
   // ---- Install from Store ----
@@ -295,7 +295,7 @@ export function createSkillService(deps: SkillServiceDeps) {
       ],
     );
 
-    await eventBus?.emit('ai.skill.installed', { id, slug, version, tenantId });
+    await eventBus?.emit(defineEvent('ai.skill.installed'), { id, slug, version, tenantId });
     return (await getById(id, tenantId))!;
   }
 
@@ -385,7 +385,7 @@ export function createSkillService(deps: SkillServiceDeps) {
       ],
     );
 
-    await eventBus?.emit('ai.skill.upgraded', {
+    await eventBus?.emit(defineEvent('ai.skill.upgraded'), {
       id,
       slug: skill.slug,
       oldVersion: skill.installedVersion,
@@ -491,7 +491,7 @@ export function createSkillService(deps: SkillServiceDeps) {
           tenantId,
         ],
       );
-      await eventBus?.emit('ai.skill.installed', { id, slug, source: 'upload', tenantId });
+      await eventBus?.emit(defineEvent('ai.skill.installed'), { id, slug, source: 'upload', tenantId });
       return (await getById(id, tenantId))!;
     }
 
@@ -579,7 +579,7 @@ export function createSkillService(deps: SkillServiceDeps) {
       ],
     );
 
-    await eventBus?.emit('ai.skill.installed', { id, slug, source: 'upload', tenantId });
+    await eventBus?.emit(defineEvent('ai.skill.installed'), { id, slug, source: 'upload', tenantId });
     return (await getById(id, tenantId))!;
   }
 

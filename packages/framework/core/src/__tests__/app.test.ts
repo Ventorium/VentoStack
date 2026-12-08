@@ -57,25 +57,27 @@ describe("createApp", () => {
 });
 
 describe("App HTTP integration", () => {
-  test("listens on specified port and serves routes", async () => {
+  test("listens on system-assigned port and serves routes", async () => {
     const app = createApp();
     app.router.get("/health", (ctx) => ctx.json({ status: "ok" }));
 
-    await app.listen(0);
+    const port = await app.listen(0);
     appToClose = app;
 
-    // Access the server port - Bun.serve with port 0 assigns random port
-    // We need to get the port somehow. Let's use a different approach:
-    // We'll test with a specific port range
+    // port 为 0 时由系统分配空闲端口，listen 返回实际绑定端口
+    expect(port).toBeGreaterThan(0);
+
+    const res = await fetch(`http://localhost:${port}/health`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: "ok" });
   });
 
   test("returns 404 for unmatched routes", async () => {
     const app = createApp();
     app.router.get("/exists", (ctx) => ctx.text("ok"));
 
-    // Use a random high port
-    const port = 40000 + Math.floor(Math.random() * 10000);
-    await app.listen(port);
+    // port 为 0 由系统分配空闲端口，避免并行测试端口冲突
+    const port = await app.listen(0);
     appToClose = app;
 
     const res = await fetch(`http://localhost:${port}/not-found`);
@@ -90,8 +92,7 @@ describe("App HTTP integration", () => {
     const app = createApp();
     app.router.get("/exists", (ctx) => ctx.text("ok"));
 
-    const port = 40000 + Math.floor(Math.random() * 10000);
-    await app.listen(port);
+    const port = await app.listen(0);
     appToClose = app;
 
     for (let i = 0; i < 3; i++) {
@@ -107,8 +108,7 @@ describe("App HTTP integration", () => {
     const app = createApp();
     app.router.get("/hello", (ctx) => ctx.json({ message: "hello" }));
 
-    const port = 40000 + Math.floor(Math.random() * 10000);
-    await app.listen(port);
+    const port = await app.listen(0);
     appToClose = app;
 
     const res = await fetch(`http://localhost:${port}/hello`);
@@ -122,8 +122,7 @@ describe("App HTTP integration", () => {
       ctx.json({ ok: true }, 200, { "X-Custom": "value", "X-Request-Id": "123" }),
     );
 
-    const port = 40000 + Math.floor(Math.random() * 10000);
-    await app.listen(port);
+    const port = await app.listen(0);
     appToClose = app;
 
     const res = await fetch(`http://localhost:${port}/custom-headers`);
@@ -164,8 +163,7 @@ describe("App HTTP integration", () => {
       });
     });
 
-    const port = 40000 + Math.floor(Math.random() * 10000);
-    await app.listen(port);
+    const port = await app.listen(0);
     appToClose = app;
 
     const res = await fetch(`http://localhost:${port}/stream`);
@@ -188,8 +186,7 @@ describe("App HTTP integration", () => {
     app.use(headerMw);
     app.router.get("/test", (ctx) => ctx.text("ok"));
 
-    const port = 40000 + Math.floor(Math.random() * 10000);
-    await app.listen(port);
+    const port = await app.listen(0);
     appToClose = app;
 
     const res = await fetch(`http://localhost:${port}/test`);
@@ -202,8 +199,7 @@ describe("App HTTP integration", () => {
       throw new NotFoundError("resource missing");
     });
 
-    const port = 40000 + Math.floor(Math.random() * 10000);
-    await app.listen(port);
+    const port = await app.listen(0);
     appToClose = app;
 
     const res = await fetch(`http://localhost:${port}/fail`);
@@ -219,8 +215,7 @@ describe("App HTTP integration", () => {
       throw new Error("unexpected");
     });
 
-    const port = 40000 + Math.floor(Math.random() * 10000);
-    await app.listen(port);
+    const port = await app.listen(0);
     appToClose = app;
 
     const res = await fetch(`http://localhost:${port}/crash`);
@@ -244,8 +239,7 @@ describe("App HTTP integration", () => {
     app.use(plugin);
     app.router.get("/test", (ctx) => ctx.text("ok"));
 
-    const port = 40000 + Math.floor(Math.random() * 10000);
-    await app.listen(port);
+    await app.listen(0);
     appToClose = app;
 
     expect(calls).toContain("plugin-installed");
@@ -258,8 +252,7 @@ describe("App HTTP integration", () => {
     app.lifecycle.onAfterStart(() => calls.push("afterStart"));
     app.router.get("/test", (ctx) => ctx.text("ok"));
 
-    const port = 40000 + Math.floor(Math.random() * 10000);
-    await app.listen(port);
+    await app.listen(0);
     appToClose = app;
 
     expect(calls).toEqual(["beforeStart", "afterStart"]);
@@ -271,8 +264,7 @@ describe("App HTTP integration", () => {
     app.lifecycle.onBeforeStop(() => calls.push("beforeStop"));
     app.router.get("/test", (ctx) => ctx.text("ok"));
 
-    const port = 40000 + Math.floor(Math.random() * 10000);
-    await app.listen(port);
+    await app.listen(0);
 
     await app.close();
     expect(calls).toContain("beforeStop");
@@ -284,8 +276,7 @@ describe("App HTTP integration", () => {
     app.lifecycle.onBeforeStop(() => calls.push("beforeStop"));
     app.router.get("/test", (ctx) => ctx.text("ok"));
 
-    const port = 40000 + Math.floor(Math.random() * 10000);
-    await app.listen(port);
+    await app.listen(0);
 
     const originalExit = process.exit;
     const exitMock = mock((_code?: number) => undefined as never);
@@ -305,8 +296,7 @@ describe("App HTTP integration", () => {
     app.lifecycle.onBeforeStop(() => {});
     app.router.get("/test", (ctx) => ctx.text("ok"));
 
-    const port = 40000 + Math.floor(Math.random() * 10000);
-    await app.listen(port);
+    await app.listen(0);
 
     const originalExit = process.exit;
     const exitMock = mock((_code?: number) => undefined as never);
@@ -325,8 +315,7 @@ describe("App HTTP integration", () => {
     const app = createApp();
     app.router.get("/test", (ctx) => ctx.text("ok"));
 
-    const port = 40000 + Math.floor(Math.random() * 10000);
-    await app.listen(port);
+    await app.listen(0);
 
     await app.close();
     await app.close(); // should not throw
@@ -345,8 +334,7 @@ describe("App HTTP integration", () => {
       });
     });
 
-    const port = 40000 + Math.floor(Math.random() * 10000);
-    await app.listen(port);
+    const port = await app.listen(0);
 
     // Start a slow request
     const fetchPromise = fetch(`http://localhost:${port}/slow`);

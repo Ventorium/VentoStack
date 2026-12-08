@@ -9,28 +9,13 @@
 import { createRouter } from '@ventostack/core';
 import type { Router } from '@ventostack/core';
 import type { InboundService } from '../services/inbound';
+import { createInboundRateLimiter } from './inbound-rate-limit';
 import { routeDoc } from './schema';
-
-/** 入站限流：单渠道单 IP 每分钟 120 次（平台重投也够用） */
-const WINDOW_MS = 60_000;
-const MAX_PER_WINDOW = 120;
 
 export function createInboundRoutes(deps: { inbound: InboundService }): Router {
   const router = createRouter();
-  const hits = new Map<string, number[]>();
-
-  function allow(channelId: string, ip: string): boolean {
-    const key = `${channelId}:${ip}`;
-    const now = Date.now();
-    const list = (hits.get(key) ?? []).filter((ts) => ts > now - WINDOW_MS);
-    if (list.length >= MAX_PER_WINDOW) {
-      hits.set(key, list);
-      return false;
-    }
-    list.push(now);
-    hits.set(key, list);
-    return true;
-  }
+  // 入站限流：单渠道单 IP 每分钟 120 次（平台重投也够用）
+  const rateLimiter = createInboundRateLimiter();
 
   async function handler(ctx: {
     request: Request;
@@ -39,7 +24,7 @@ export function createInboundRoutes(deps: { inbound: InboundService }): Router {
   }): Promise<Response> {
     const channelId = ctx.params.channelId ?? '';
     if (!channelId) return new Response('not found', { status: 404 });
-    if (!allow(channelId, ctx.ip ?? 'unknown')) {
+    if (!rateLimiter.allow(`${channelId}:${ctx.ip ?? 'unknown'}`)) {
       return new Response('too many requests', { status: 429 });
     }
     return deps.inbound.handleWebhook(channelId, ctx.request);

@@ -69,12 +69,12 @@ const HUB_ERROR_STATUS: Record<string, number> = {
 };
 
 export class ExpertHubError extends VentoStackError {
-  constructor(
-    message: string,
-    readonly hubCode: string,
-  ) {
+  readonly hubCode: string;
+
+  constructor(message: string, hubCode: string) {
     super(message, HUB_ERROR_STATUS[hubCode] ?? 502, hubCode);
     this.name = 'ExpertHubError';
+    this.hubCode = hubCode;
   }
 }
 

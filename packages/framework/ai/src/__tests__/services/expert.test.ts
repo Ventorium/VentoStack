@@ -120,7 +120,9 @@ describe('createExpertService', () => {
     );
     expect(meta.slug).toBe('test-expert');
 
-    expect(eventBus.events.some((e) => e.event === 'ai.expert.installed')).toBe(true);
+    expect(
+      eventBus.events.some((e) => (e.event as { name?: string })?.name === 'ai.expert.installed'),
+    ).toBe(true);
   });
 
   test('install 扫描不通过时拒绝入库（fail-closed）', async () => {
@@ -141,7 +143,9 @@ describe('createExpertService', () => {
     // 无目录写入
     expect(existsSync(join(dataDir, 'experts', 'test-expert'))).toBe(false);
     // 无 installed 事件
-    expect(eventBus.events.some((e) => e.event === 'ai.expert.installed')).toBe(false);
+    expect(
+      eventBus.events.some((e) => (e.event as { name?: string })?.name === 'ai.expert.installed'),
+    ).toBe(false);
   });
 
   test('install 重复安装报错', async () => {
@@ -221,7 +225,9 @@ describe('createExpertService', () => {
 
     await service.uninstall('expert-id-1', 'tenant1');
     expect(existsSync(join(dataDir, 'experts', 'test-expert'))).toBe(false);
-    expect(eventBus.events.some((e) => e.event === 'ai.expert.uninstalled')).toBe(true);
+    expect(
+      eventBus.events.some((e) => (e.event as { name?: string })?.name === 'ai.expert.uninstalled'),
+    ).toBe(true);
   });
 
   test('checkUpdates 发现新版本并更新 latest_version', async () => {

@@ -11,10 +11,6 @@ afterEach(async () => {
   }
 });
 
-function randomPort(): number {
-  return 40000 + Math.floor(Math.random() * 10000);
-}
-
 describe("setupOpenAPI", () => {
   test("registers default JSON and docs endpoints and auto-syncs app routes", async () => {
     const app = createApp();
@@ -27,8 +23,7 @@ describe("setupOpenAPI", () => {
       },
     });
 
-    const port = randomPort();
-    await app.listen(port);
+    const port = await app.listen(0);
     appToClose = app;
 
     const openAPIResponse = await fetch(`http://localhost:${port}/openapi.json`);
@@ -63,8 +58,7 @@ describe("setupOpenAPI", () => {
       docsPath: "/reference",
     });
 
-    const port = randomPort();
-    await app.listen(port);
+    const port = await app.listen(0);
     appToClose = app;
 
     const customJsonResponse = await fetch(`http://localhost:${port}/api/spec.json`);
@@ -103,8 +97,7 @@ describe("setupOpenAPI", () => {
 
     app.router.get("/before-start", (ctx) => ctx.json({ ok: true }));
 
-    const port = randomPort();
-    await app.listen(port);
+    const port = await app.listen(0);
     appToClose = app;
 
     app.router.get("/late", (ctx) => ctx.json({ ok: true }));
@@ -135,11 +128,10 @@ describe("setupOpenAPI", () => {
       },
     });
 
-    await app.listen(randomPort());
+    await app.listen(0);
     await app.close();
 
-    const secondPort = randomPort();
-    await app.listen(secondPort);
+    const secondPort = await app.listen(0);
     appToClose = app;
 
     const openAPIResponse = await fetch(`http://localhost:${secondPort}/openapi.json`);
@@ -160,8 +152,7 @@ describe("setupOpenAPI", () => {
     setupOpenAPI(app, options);
     setupOpenAPI(app, options);
 
-    const port = randomPort();
-    await app.listen(port);
+    const port = await app.listen(0);
     appToClose = app;
 
     const openAPIResponse = await fetch(`http://localhost:${port}/spec.json`);
@@ -219,8 +210,7 @@ describe("setupOpenAPI", () => {
       },
     });
 
-    const port = randomPort();
-    await app.listen(port);
+    const port = await app.listen(0);
     appToClose = app;
 
     const routeResponse = await fetch(`http://localhost:${port}/late-plugin-route`);
@@ -275,8 +265,7 @@ describe("setupOpenAPI", () => {
       }),
     ).not.toThrow();
 
-    const port = randomPort();
-    await app.listen(port);
+    const port = await app.listen(0);
     appToClose = app;
 
     const openAPIResponse = await fetch(`http://localhost:${port}/openapi.json`);
@@ -304,8 +293,7 @@ describe("setupOpenAPI", () => {
       },
     });
 
-    const port = randomPort();
-    await app.listen(port);
+    const port = await app.listen(0);
     appToClose = app;
 
     const openAPIResponse = await fetch(`http://localhost:${port}/openapi.json`);
@@ -365,8 +353,7 @@ describe("setupOpenAPI", () => {
       },
     });
 
-    const port = randomPort();
-    await app.listen(port);
+    const port = await app.listen(0);
     appToClose = app;
 
     const openAPIResponse = await fetch(`http://localhost:${port}/openapi.json`);
@@ -418,8 +405,7 @@ describe("setupOpenAPI", () => {
       },
     });
 
-    const port = randomPort();
-    await app.listen(port);
+    const port = await app.listen(0);
     appToClose = app;
 
     const openAPIResponse = await fetch(`http://localhost:${port}/openapi.json`);
@@ -467,8 +453,7 @@ describe("setupOpenAPI", () => {
       },
     });
 
-    const port = randomPort();
-    await app.listen(port);
+    const port = await app.listen(0);
     appToClose = app;
 
     const openAPIResponse = await fetch(`http://localhost:${port}/openapi.json`);
@@ -505,8 +490,7 @@ describe("setupOpenAPI", () => {
       },
     });
 
-    const port = randomPort();
-    await app.listen(port);
+    const port = await app.listen(0);
     appToClose = app;
 
     const openAPIResponse = await fetch(`http://localhost:${port}/openapi.json`);

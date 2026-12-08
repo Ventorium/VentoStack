@@ -21,17 +21,17 @@ function parseDDGHtml(html: string): SearchResult[] {
   const re = /<a\b([^>]*\bclass=['"]result-link['"][^>]*)>([\s\S]*?)<\/a>[\s\S]*?<td[^>]*\bclass=['"]result-snippet['"][^>]*>([\s\S]*?)<\/td>/gi;
 
   for (const m of clean.matchAll(re)) {
-    const attrs = m[1];
-    const rawTitle = m[2].replace(/<[^>]+>/g, "").trim();
+    const attrs = m[1] ?? "";
+    const rawTitle = (m[2] ?? "").replace(/<[^>]+>/g, "").trim();
     const title = rawTitle.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"');
-    const body = m[3].replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+    const body = (m[3] ?? "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 
     let href = "";
     const hm = /\bhref="([^"]*)"|href='([^']*)'/i.exec(attrs);
     if (hm) href = hm[1] ?? hm[2] ?? "";
 
     const uddg = /[?&]uddg=([^&]+)/.exec(href);
-    if (uddg) { try { href = decodeURIComponent(uddg[1]); } catch {} }
+    if (uddg) { try { href = decodeURIComponent(uddg[1] ?? ""); } catch {} }
 
     if (!href || !href.startsWith("http") || href.includes("duckduckgo.com")) continue;
     if (!title || title === "more info") continue;

@@ -317,8 +317,6 @@ export function createKnowledgeBaseRoutes(
   // 转换可能走 OCR（异步任务+轮询，单任务预算 5 分钟），远超全局 30s 超时：声明豁免
   router.post(
     "/api/ai/knowledge-bases/:id/upload",
-    perm("ai:knowledge-base", "update"),
-    longRunning(),
     async (ctx) => {
       try {
         const id = (ctx.params as Record<string, string>).id!;
@@ -367,6 +365,8 @@ export function createKnowledgeBaseRoutes(
         return handleError(e);
       }
     },
+    perm("ai:knowledge-base", "update"),
+    longRunning(),
   );
 
   // ── 获取源文件（用于预览/下载）──
@@ -385,7 +385,7 @@ export function createKnowledgeBaseRoutes(
         const result = await kbService.getSourceFile(id, filePath, tenantId);
         if (!result) return fail("源文件不存在", 404, 404);
 
-        return new Response(result.buffer, {
+        return new Response(new Uint8Array(result.buffer), {
           status: 200,
           headers: {
             "Content-Type": result.mimeType,

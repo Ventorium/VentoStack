@@ -57,6 +57,8 @@ export interface RuntimeInstanceService {
   listByUser(tenantId: string, userId: string): Promise<RuntimeInstance[]>;
   listByHost(hostId: string): Promise<RuntimeInstance[]>;
   listAll(): Promise<RuntimeInstance[]>;
+  pause(id: string): Promise<void>;
+  resume(id: string): Promise<void>;
   destroy(params: {
     tenantId: string;
     userId: string;
@@ -355,6 +357,7 @@ export function createRuntimeInstanceService(deps: {
     userId: string;
     agentId: string;
     resources?: RuntimeResources;
+    networkEnabled?: boolean;
   }): Promise<EnsuredRuntime> {
     const existing = await getRow(params.tenantId, params.userId, params.agentId);
     if (existing) return ensureExisting(existing);
@@ -395,6 +398,7 @@ export function createRuntimeInstanceService(deps: {
       userId: string;
       agentId: string;
       resources?: RuntimeResources;
+      networkEnabled?: boolean;
     },
   ): Promise<EnsuredRuntime> {
     const key = `${params.tenantId}:${params.userId}:${params.agentId}`;

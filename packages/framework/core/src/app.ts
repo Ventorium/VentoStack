@@ -74,9 +74,10 @@ export interface VentoStackApp {
   use(item: Plugin | Middleware | Router): VentoStackApp;
   /**
    * 启动 HTTP 服务
-   * @param port - 可选覆盖端口
+   * @param port - 可选覆盖端口；传 0 由系统自动分配空闲端口
+   * @returns 实际绑定的端口（port 为 0 时为系统分配值）
    */
-  listen(port?: number): Promise<void>;
+  listen(port?: number): Promise<number>;
   /** 优雅关闭服务 */
   close(): Promise<void>;
   /**
@@ -246,7 +247,7 @@ export function createApp(config?: AppConfig): VentoStackApp {
       urls.push({ label, path });
     },
 
-    async listen(port?: number): Promise<void> {
+    async listen(port?: number): Promise<number> {
       // 安装插件
       for (const plugin of plugins) {
         await plugin.install(app);
@@ -291,11 +292,14 @@ export function createApp(config?: AppConfig): VentoStackApp {
         },
       });
 
+      // 实际绑定端口（port 为 0 时由系统分配）
+      const actualPort = server.port;
+
       // 打印启动 Banner（仅当 banner !== false 时）
       if (config?.banner !== false) {
         const displayHost =
           hostname === '0.0.0.0' || hostname === '127.0.0.1' ? 'localhost' : hostname;
-        const baseUrl = `http://${displayHost}:${listenPort}`;
+        const baseUrl = `http://${displayHost}:${actualPort}`;
         const accent = ansi(COLORS.info);
         const tag = ansi(COLORS.tag);
         console.log(`
@@ -317,10 +321,10 @@ ${tag}  ╚═══╝  ╚══════╝╚═╝  ╚═══╝   �
           hostname === '0.0.0.0' || hostname === '127.0.0.1' ? 'localhost' : hostname;
         const accent = ansi(COLORS.info);
         // eslint-disable-next-line no-console
-        console.log(`  ➜  监控端口:   ${accent}http://${displayHost}:${listenPort}${RESET}`);
+        console.log(`  ➜  监控端口:   ${accent}http://${displayHost}:${actualPort}${RESET}`);
         for (const url of urls) {
           console.log(
-            `       ➜  ${url.label}: ${accent}http://${displayHost}:${listenPort}${url.path}${RESET}`,
+            `       ➜  ${url.label}: ${accent}http://${displayHost}:${actualPort}${url.path}${RESET}`,
           );
         }
       }
@@ -336,6 +340,7 @@ ${tag}  ╚═══╝  ╚══════╝╚═╝  ╚═══╝   �
       process.on('SIGINT', sigIntHandler);
 
       await lifecycle.runAfterStart();
+      return server.port ?? listenPort;
     },
 
     async close(): Promise<void> {

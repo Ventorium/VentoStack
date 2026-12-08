@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { VentoStackError } from '@ventostack/core';
 import type { Database } from '@ventostack/database';
-import type { EventBus } from '@ventostack/events';
+import { type EventBus, defineEvent } from '@ventostack/events';
 import { type ExpertHubError, createExpertHubService, sha256Hex } from './expert-hub';
 import type { ExpertHubService, HubExpertMeta, HubManifest } from './expert-hub';
 import { scanExpert } from './expert-scan';
@@ -106,12 +106,12 @@ const ERROR_STATUS: Record<string, number> = {
 };
 
 export class ExpertServiceError extends VentoStackError {
-  constructor(
-    message: string,
-    readonly bizCode: string,
-  ) {
+  readonly bizCode: string;
+
+  constructor(message: string, bizCode: string) {
     super(message, ERROR_STATUS[bizCode] ?? 400, bizCode);
     this.name = 'ExpertServiceError';
+    this.bizCode = bizCode;
   }
 }
 
@@ -370,7 +370,7 @@ export function createExpertService(deps: ExpertServiceDeps) {
       id,
       tenantId,
     ])) as Array<Record<string, unknown>>;
-    return rows.length > 0 ? mapRecord(rows[0]) : null;
+    return rows[0] ? mapRecord(rows[0]) : null;
   }
 
   async function getBySlug(slug: string, tenantId: string): Promise<ExpertRecord | null> {
@@ -378,7 +378,7 @@ export function createExpertService(deps: ExpertServiceDeps) {
       slug,
       tenantId,
     ])) as Array<Record<string, unknown>>;
-    return rows.length > 0 ? mapRecord(rows[0]) : null;
+    return rows[0] ? mapRecord(rows[0]) : null;
   }
 
   async function setEnabled(id: string, tenantId: string, enabled: boolean): Promise<void> {
@@ -392,7 +392,12 @@ export function createExpertService(deps: ExpertServiceDeps) {
       'UPDATE ai_expert SET enabled = $1, updated_at = NOW() WHERE id = $2 AND tenant_id = $3',
       [enabled, id, tenantId],
     );
-    await eventBus?.emit('ai.expert.enabled', { id, slug: record.slug, enabled, tenantId });
+    await eventBus?.emit(defineEvent('ai.expert.enabled'), {
+      id,
+      slug: record.slug,
+      enabled,
+      tenantId,
+    });
   }
 
   async function uninstall(id: string, tenantId: string): Promise<void> {
@@ -404,7 +409,7 @@ export function createExpertService(deps: ExpertServiceDeps) {
       await rm(slugDir, { recursive: true, force: true }).catch(() => {});
     }
     await db.raw('DELETE FROM ai_expert WHERE id = $1 AND tenant_id = $2', [id, tenantId]);
-    await eventBus?.emit('ai.expert.uninstalled', { id, slug: record.slug, tenantId });
+    await eventBus?.emit(defineEvent('ai.expert.uninstalled'), { id, slug: record.slug, tenantId });
   }
 
   // ---- 安装 / 批量 / 升级 / 同步 ----
@@ -439,7 +444,7 @@ export function createExpertService(deps: ExpertServiceDeps) {
 
     const { scan } = await downloadAndStage(meta);
     const record = await insertRecord(meta, scan, tenantId);
-    await eventBus?.emit('ai.expert.installed', {
+    await eventBus?.emit(defineEvent('ai.expert.installed'), {
       id: record.id,
       slug,
       version: meta.version,
@@ -520,7 +525,7 @@ export function createExpertService(deps: ExpertServiceDeps) {
       [meta.version, meta.sha256, scan.status, JSON.stringify(scan), meta.updatedAt, id, tenantId],
     );
     const updated = (await getById(id, tenantId))!;
-    await eventBus?.emit('ai.expert.upgraded', {
+    await eventBus?.emit(defineEvent('ai.expert.upgraded'), {
       id,
       slug: record.slug,
       oldVersion: record.installedVersion,
@@ -717,7 +722,7 @@ export function createExpertService(deps: ExpertServiceDeps) {
       createdBy: opts.createdBy,
     });
 
-    await eventBus?.emit('ai.expert.instantiated', {
+    await eventBus?.emit(defineEvent('ai.expert.instantiated'), {
       id: record.id,
       slug: record.slug,
       version: content.meta.version,

@@ -373,7 +373,16 @@ export function createChatRoutes(
     routeDoc('回收站列表', {
       responses: {
         200: {
+          type: 'array',
           description: '回收站会话列表（标题 + 删除时间）',
+          items: {
+            type: 'object',
+            properties: {
+              sessionId: { type: 'string', description: '会话 ID' },
+              title: { type: 'string', description: '会话标题' },
+              deletedAt: { type: 'string', description: '删除时间（ISO）' },
+            },
+          },
         },
       },
     }),
@@ -593,7 +602,13 @@ export function createChatRoutes(
       },
       responses: {
         200: {
+          type: 'object',
           description: 'kind: text | markdown | image | binary；content 为文本或 data URL',
+          properties: {
+            kind: { type: 'string', description: '内容类型：text / markdown / image / binary' },
+            name: { type: 'string', description: '文件名' },
+            content: { type: 'string', description: '文本内容或图片 data URL' },
+          },
         },
       },
     }),
@@ -843,7 +858,7 @@ export function createChatRoutes(
             '审批策略：ask=需人工审批（默认）、auto=子智能体审批、trust=跳过审批（critical 工具仍人工审批）',
         },
         truncateUserMessages: {
-          type: 'integer',
+          type: 'int',
           description: '编辑重发：仅保留前 N 轮用户消息及其回复，丢弃其后全部历史',
         },
       },
@@ -965,7 +980,7 @@ export function createChatRoutes(
             '审批策略：ask=需人工审批（默认）、auto=子智能体审批、trust=跳过审批（critical 工具仍人工审批）',
         },
         truncateUserMessages: {
-          type: 'integer',
+          type: 'int',
           description: '编辑重发：仅保留前 N 轮用户消息及其回复，丢弃其后全部历史',
         },
       },

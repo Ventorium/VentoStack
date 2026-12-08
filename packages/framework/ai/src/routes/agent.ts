@@ -14,17 +14,20 @@ import {
   success,
 } from '@ventostack/core';
 import type { Middleware, Router } from '@ventostack/core';
+import type { AgentConfig } from '../agent-engine/agent-loop';
 import { paginationQuery, routeDoc } from './schema';
 
 export interface AgentCrudService {
   create(params: Record<string, unknown>): Promise<{ id: string }>;
-  getById(id: string, tenantId: string): Promise<unknown | null>;
+  getById(id: string, tenantId: string): Promise<AgentConfig | null>;
   list(params: {
     tenantId: string;
     userId: string;
     isAdmin: boolean;
     page?: number;
     pageSize?: number;
+    status?: string;
+    search?: string;
   }): Promise<{ list: unknown[]; total: number }>;
   update(
     id: string,
@@ -45,11 +48,11 @@ export interface AgentCrudService {
 }
 
 /** 从 ctx.user 提取当前用户信息（id + 是否超管） */
-function currentUser(ctx: { user?: { id?: string; roles?: string[] } }): {
+function currentUser(ctx: { user?: unknown }): {
   userId: string;
   isAdmin: boolean;
 } {
-  const user = ctx.user;
+  const user = ctx.user as { id?: string; roles?: string[] } | undefined;
   return {
     userId: user?.id ?? '',
     isAdmin: (user?.roles ?? []).includes('admin'),

@@ -28,6 +28,10 @@
       "@ventostack/observability/*": ["../../../packages/framework/observability/src/*"],
       "@ventostack/openapi": ["../../../packages/framework/openapi/src/index.ts"],
       "@ventostack/openapi/*": ["../../../packages/framework/openapi/src/*"],
+      "@ventostack/ai": ["../../../packages/framework/ai/src/index.ts"],
+      "@ventostack/ai/*": ["../../../packages/framework/ai/src/*"],
+      "@ventostack/vite-bridge": ["../../../packages/framework/vite-bridge/src/index.ts"],
+      "@ventostack/vite-bridge/*": ["../../../packages/framework/vite-bridge/src/*"],
       "@ventostack/auth": ["../../../packages/platform/auth/src/index.ts"],
       "@ventostack/auth/*": ["../../../packages/platform/auth/src/*"],
       "@ventostack/boot": ["../../../packages/platform/boot/src/index.ts"],
@@ -53,7 +57,9 @@
       "@ventostack/ai-context": ["../../../packages/platform/ai-context/src/index.ts"],
       "@ventostack/ai-context/*": ["../../../packages/platform/ai-context/src/*"],
       "@ventostack/ai-channel": ["../../../packages/platform/ai-channel/src/index.ts"],
-      "@ventostack/ai-channel/*": ["../../../packages/platform/ai-channel/src/*"]
+      "@ventostack/ai-channel/*": ["../../../packages/platform/ai-channel/src/*"],
+      "@ventostack/file2md": ["../../../packages/framework/file2md/src/index.ts"],
+      "@ventostack/file2md/*": ["../../../packages/framework/file2md/src/*"]
     }
   },
   "include": ["src"]

@@ -51,8 +51,10 @@ export function createProviderRoutes(
   router.get(
     "/api/ai/providers/:id/api-key",
     routeDoc("查看供应商 API Key（按需解密，仅授权用户）", {
-      response: {
-        apiKey: { type: "string", description: "解密后的 API Key" },
+      responses: {
+        200: {
+          apiKey: { type: "string", description: "解密后的 API Key" },
+        },
       },
     }),
     async (ctx) => {
