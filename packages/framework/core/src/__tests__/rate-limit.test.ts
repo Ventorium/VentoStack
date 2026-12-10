@@ -14,6 +14,13 @@ function makeCtx(ip = "127.0.0.1") {
   return createContext(request);
 }
 
+function makeCtxWithRealIP(ip: string) {
+  const request = new Request("http://localhost/api/test", {
+    headers: { "x-real-ip": ip },
+  });
+  return createContext(request);
+}
+
 const okHandler = (ctx: ReturnType<typeof createContext>) => () =>
   Promise.resolve(ctx.json({ ok: true }));
 
@@ -94,6 +101,37 @@ describe("rateLimit", () => {
     const ctx2 = makeCtx("2.2.2.2");
     const res = await mw(ctx2, okHandler(ctx2));
     expect(res.status).toBe(429);
+  });
+
+  test("default keyFn keys by server-injected x-real-ip, not a shared bucket", async () => {
+    // 回归：Bun 1.4.4 下 request.conn 不存在，旧默认 keyFn 对所有客户端都返回
+    // "unknown"，登录/刷新限流退化为全局限流（单点 DoS + 按 IP 暴力破解防护失效）。
+    // 现优先读 wrapHandler 注入的 x-real-ip 按 IP 分桶。
+    const store = createMemoryRateLimitStore();
+    const mw = rateLimit({ max: 1, windowMs: 60_000, store });
+
+    const ctx1 = makeCtxWithRealIP("1.1.1.1");
+    expect((await mw(ctx1, okHandler(ctx1))).status).toBe(200);
+
+    // 不同 IP 独立计数
+    const ctx2 = makeCtxWithRealIP("2.2.2.2");
+    expect((await mw(ctx2, okHandler(ctx2))).status).toBe(200);
+
+    // 同一 IP 再次请求超限 → 429
+    const ctx3 = makeCtxWithRealIP("1.1.1.1");
+    expect((await mw(ctx3, okHandler(ctx3))).status).toBe(429);
+  });
+
+  test("default keyFn falls back to shared 'unknown' bucket without x-real-ip", async () => {
+    // 无 x-real-ip、无代理头信任时回退 "unknown"（与修复前无头行为一致）
+    const store = createMemoryRateLimitStore();
+    const mw = rateLimit({ max: 1, windowMs: 60_000, store });
+
+    const ctx1 = createContext(new Request("http://localhost/api/test"));
+    expect((await mw(ctx1, okHandler(ctx1))).status).toBe(200);
+
+    const ctx2 = createContext(new Request("http://localhost/api/test"));
+    expect((await mw(ctx2, okHandler(ctx2))).status).toBe(429);
   });
 
   test("window resets after expiry", async () => {

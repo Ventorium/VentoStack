@@ -19,12 +19,13 @@ const MAX_IP_REQUESTS_PER_MINUTE = 20;
 /** IP 限流窗口（秒） */
 const IP_RATE_WINDOW = 60;
 
-/** 从请求中提取客户端 IP。仅可信代理可传递代理头。 */
+/**
+ * 从请求中提取客户端 IP。
+ * 直接连接 IP 取 core wrapHandler 注入的 x-real-ip（服务端 requestIP 覆写，
+ * 客户端无法伪造；requestIP 不可解析时该头被删除 → 'unknown'）。仅可信代理可传递代理头。
+ */
 function getClientIP(request: Request, trustedProxies: string[] = []): string {
-  const directIP =
-    (request as Request & { conn?: { remoteAddress?: string } }).conn?.remoteAddress ??
-    request.headers.get('x-real-ip') ??
-    'unknown';
+  const directIP = request.headers.get('x-real-ip') ?? 'unknown';
   if (trustedProxies.length === 0 || !trustedProxies.includes(directIP)) {
     return directIP;
   }

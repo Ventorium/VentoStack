@@ -116,6 +116,27 @@ describe("App HTTP integration", () => {
     expect(await res.json()).toEqual({ message: "hello" });
   });
 
+  test("client-forged x-real-ip is overwritten with the server-resolved peer address", async () => {
+    // 回归：wrapHandler 必须保证 handler 看到的 x-real-ip 是服务端 requestIP 的权威值，
+    // 客户端伪造值不得流入下游（限流 key / 登录锁定 / 审计依赖该头为可信来源）
+    const app = createApp();
+    app.router.get("/whoami", (ctx) =>
+      ctx.json({ realIP: ctx.request.headers.get("x-real-ip") }),
+    );
+
+    const port = await app.listen(0);
+    appToClose = app;
+
+    const res = await fetch(`http://localhost:${port}/whoami`, {
+      headers: { "x-real-ip": "9.9.9.9" },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { realIP: string | null };
+    expect(body.realIP).not.toBe("9.9.9.9");
+    // 本地回环可能表现为 IPv4 或 IPv4 映射 IPv6
+    expect(["127.0.0.1", "::1", "::ffff:127.0.0.1"]).toContain(body.realIP);
+  });
+
   test("ctx.json supports custom headers", async () => {
     const app = createApp();
     app.router.get("/custom-headers", (ctx) =>

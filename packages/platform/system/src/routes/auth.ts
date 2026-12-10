@@ -18,14 +18,12 @@ import type { AuthService } from '../services/auth';
 
 /**
  * 从请求中提取客户端 IP（安全版本）
- * 仅当直接连接 IP 在可信代理列表中时，才读取代理头
+ * 直接连接 IP 取 core wrapHandler 注入的 x-real-ip（服务端 requestIP 覆写，
+ * 客户端无法伪造；requestIP 不可解析时该头被删除 → 'unknown'）。
+ * 仅当对端 IP 在可信代理列表中时，才读取 X-Forwarded-For / X-Real-IP 代理头。
  */
 function extractClientIP(request: Request, trustedProxies: string[] = []): string {
-  // 获取直接连接 IP
-  const directIP =
-    (request as Request & { conn?: { remoteAddress?: string } }).conn?.remoteAddress ??
-    request.headers.get('x-real-ip') ??
-    'unknown';
+  const directIP = request.headers.get('x-real-ip') ?? 'unknown';
 
   // 没有可信代理配置，返回直接连接 IP
   if (trustedProxies.length === 0) {

@@ -184,24 +184,28 @@ export function createApp(config?: AppConfig): VentoStackApp {
       activeRequests++;
       try {
         // 注入真实客户端 IP（Bun Server 级别，无需反向代理即可获取）。
-        // 无条件覆盖 x-real-ip：该头仅应由服务端写入，客户端提供的值不可信，
-        // 防止攻击者伪造后欺骗依赖代理头的审计/限流逻辑。
+        // x-real-ip 只允许由服务端写入：requestIP 成功则覆写为对端地址；
+        // 失败（非真实 socket 请求等极端情况）则删除客户端可能伪造的原头，
+        // 避免伪造值流入下游限流 key / 登录锁定 / 审计逻辑（宁缺勿假）。
         if (server) {
+          const headers = new Headers(request.headers);
+          let addr: { address: string; port: number } | null | undefined;
           try {
-            const addr = server.requestIP(request);
-            if (addr) {
-              const headers = new Headers(request.headers);
-              headers.set('x-real-ip', addr.address);
-              const newReq = new Request(request, { headers }) as Request & {
-                params?: Record<string, string>;
-              };
-              // Preserve Bun native route params
-              newReq.params = (request as Request & { params?: Record<string, string> }).params as Record<string, string>;
-              request = newReq;
-            }
+            addr = server.requestIP(request);
           } catch {
             // requestIP 在非服务器请求（如测试）下可能失败
           }
+          if (addr) {
+            headers.set('x-real-ip', addr.address);
+          } else {
+            headers.delete('x-real-ip');
+          }
+          const newReq = new Request(request, { headers }) as Request & {
+            params?: Record<string, string>;
+          };
+          // Preserve Bun native route params
+          newReq.params = (request as Request & { params?: Record<string, string> }).params as Record<string, string>;
+          request = newReq;
         }
         const response = await handler(request);
         return addServerHeader(response);

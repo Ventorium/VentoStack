@@ -11,7 +11,7 @@ import type { AuthSessionManager } from '@ventostack/auth';
 import type { Cache } from '@ventostack/cache';
 import { UnauthorizedError } from '@ventostack/core';
 import type { Database } from '@ventostack/database';
-import type { EventBus } from '@ventostack/events';
+import { type EventBus, defineEvent } from '@ventostack/events';
 import type { AuditStore } from '@ventostack/observability';
 import { LoginLogModel } from '../models/log';
 import { RoleModel, UserRoleModel } from '../models/role';
@@ -733,7 +733,15 @@ export function createAuthService(deps: {
       });
 
       // 触发事件，通知层可监听并发送邮件（token 仅经事件通道投递，禁止进入 HTTP 响应）
-      await eventBus.emit('auth.password.reset_requested' as any, {
+      const resetRequested = defineEvent<{
+        tenantId: string;
+        userId: string;
+        email: string;
+        username: string;
+        resetToken: string;
+        expiresIn: number;
+      }>('auth.password.reset_requested');
+      await eventBus.emit(resetRequested, {
         tenantId,
         userId: user.id,
         email,

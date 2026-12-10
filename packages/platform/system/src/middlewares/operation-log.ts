@@ -401,11 +401,9 @@ function stripIPv6Mapping(ip: string): string {
 }
 
 function extractClientIP(request: Request, trustedProxies: string[]): string {
-  // 获取直接连接 IP
-  const rawIP =
-    (request as Request & { conn?: { remoteAddress?: string } }).conn?.remoteAddress ??
-    request.headers.get('x-real-ip') ??
-    'unknown';
+  // 对端 IP：core wrapHandler 注入的 x-real-ip（服务端 requestIP 覆写，客户端无法伪造；
+  // requestIP 不可解析时该头被删除 → 'unknown'）。Bun 1.4.4 下 request.conn 不存在。
+  const rawIP = request.headers.get('x-real-ip') ?? 'unknown';
   const directIP = stripIPv6Mapping(rawIP);
 
   // 没有可信代理配置，返回直接连接 IP

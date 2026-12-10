@@ -89,11 +89,25 @@ export function createMemoryRateLimitStore(): RateLimitStore {
 
 /**
  * 默认限流键生成函数（基于客户端 IP）
+ *
+ * 优先读取 wrapHandler 注入/保证的 x-real-ip：真实 socket 请求上该头由服务端
+ * requestIP 覆写为对端地址（requestIP 不可解析时该头已被删除），客户端无法伪造，
+ * 天然按 IP 分桶。无头时（如未经 wrapHandler 的直调）回退 getClientIPFromRequest。
+ *
+ * 背景：Bun 1.4.4 下 request.conn 不存在，若仅用 getClientIPFromRequest（默认
+ * 不信任代理头），所有客户端都会落到 "unknown" 共享桶，登录/刷新等限流退化为
+ * 全局限流（单点 DoS + 按 IP 的暴力破解防护失效）。
+ *
  * @param ctx - 请求上下文
+ * @param trustProxyHeaders - 回退路径是否信任代理头
  * @returns IP 字符串
  */
 function defaultKeyFn(ctx: Context, trustProxyHeaders = false): string {
-  return getClientIPFromRequest(ctx.request, { trustProxyHeaders }) ?? "unknown";
+  return (
+    ctx.request.headers.get("x-real-ip") ??
+    getClientIPFromRequest(ctx.request, { trustProxyHeaders }) ??
+    "unknown"
+  );
 }
 
 /**

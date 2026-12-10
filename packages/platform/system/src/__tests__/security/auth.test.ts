@@ -359,8 +359,8 @@ describe('Security: Auth', () => {
 
       // 重置令牌仅经事件通道下发（禁止进入 HTTP 响应）
       const emitCalls = (s.eventBus.emit as ReturnType<typeof import('bun:test').mock>).mock
-        .calls as unknown as Array<[string, { resetToken: string }]>;
-      const evt = emitCalls.find(([name]) => name === 'auth.password.reset_requested');
+        .calls as unknown as Array<[{ name: string }, { resetToken: string }]>;
+      const evt = emitCalls.find(([event]) => event.name === 'auth.password.reset_requested');
       expect(evt).toBeDefined();
       const resetToken = evt![1].resetToken;
 
