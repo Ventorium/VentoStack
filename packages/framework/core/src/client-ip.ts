@@ -25,15 +25,21 @@ function parseForwardedFor(headerValue: string | null): string | null {
  * 从请求解析客户端 IP。
  *
  * 优先级：
- * 1. 直接连接 IP（Bun 特有扩展 `request.conn.remoteAddress`，客户端无法伪造）——始终可用作限流键
+ * 1. 直接连接 IP（`request.conn.remoteAddress` 为 Bun 特有扩展；Bun 1.4.x 实测
+ *    服务端不注入 conn，此分支恒为 null，仅作防御性分支保留）
  * 2. 代理头（X-Forwarded-For / X-Real-IP）——仅在显式信任代理头时读取，
  *    避免直接信任客户端可伪造的头导致限流被绕过
+ *
+ * 注意：当前 Bun 版本下 `request.conn` / `request.ip` 均不可用，默认（不信任）
+ * 路径实际恒返回 null。限流等安全逻辑应读取核心层 wrapHandler 用
+ * `server.requestIP()` 覆写/删除的 `x-real-ip` 头（唯一服务端权威来源，
+ * 见 rate-limit.ts 的 defaultKeyFn）。
  */
 export function getClientIPFromRequest(
   request: Request,
   options: ClientIPOptions = {},
 ): string | null {
-  // 直接连接 IP（Bun Server 注入，不可伪造）
+  // 直接连接 IP（Bun 特有扩展，1.4.x 不注入，恒为 null 的防御性分支）
   const conn = (request as Request & { conn?: { remoteAddress?: string } }).conn;
   const directIP = conn?.remoteAddress ? normalizeIP(conn.remoteAddress) : null;
 

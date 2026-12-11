@@ -17,11 +17,14 @@ import type { InboundService } from '../services/inbound';
 
 const ROUTE_PATH = '/api/ai/channels/inbound/:channelId';
 
-/** 直连路由 handler 的最小 ctx：request + params（限流 key 只依赖这两者） */
-function makeCtx(ip?: string): { request: Request; params: Record<string, string> } {
+/** 直连路由 handler 的最小 ctx：request + params（限流 key 只依赖这两者与 method） */
+function makeCtx(
+  ip?: string,
+  method: 'GET' | 'POST' = 'POST',
+): { request: Request; params: Record<string, string> } {
   return {
     request: new Request('http://test/api/ai/channels/inbound/ch-1', {
-      method: 'POST',
+      method,
       headers: ip ? { 'x-real-ip': ip } : {},
     }),
     params: { channelId: 'ch-1' },
@@ -42,8 +45,12 @@ function makeInbound(existingChannels: string[] = ['ch-1']) {
   return { inbound, calls };
 }
 
-async function call(handler: (ctx: never) => Promise<Response>, ip?: string): Promise<Response> {
-  return handler(makeCtx(ip) as never);
+async function call(
+  handler: (ctx: never) => Promise<Response>,
+  ip?: string,
+  method: 'GET' | 'POST' = 'POST',
+): Promise<Response> {
+  return handler(makeCtx(ip, method) as never);
 }
 
 describe('入站路由限流 IP keying', () => {
@@ -98,5 +105,37 @@ describe('入站路由限流 IP keying', () => {
     // 超限后返回 429 而非 404，且验签层只被调用 120 次
     expect((await call(route.handler, '192.0.2.9')).status).toBe(429);
     expect(calls).toHaveLength(120);
+  });
+
+  test('GET（URL 验证）与 POST（消息推送）分桶：GET 打满不影响 POST', async () => {
+    const { inbound } = makeInbound();
+    const router = createInboundRoutes({ inbound });
+    const getRoute = router.routes().find((r) => r.method === 'GET' && r.path === ROUTE_PATH)!;
+    const postRoute = router.routes().find((r) => r.method === 'POST' && r.path === ROUTE_PATH)!;
+    expect(getRoute).toBeDefined();
+    expect(postRoute).toBeDefined();
+
+    // 120 次 GET（URL 验证高频重试）用尽 GET 桶
+    for (let i = 0; i < 120; i++) {
+      expect((await call(getRoute.handler, '203.0.113.1', 'GET')).status).toBe(200);
+    }
+    expect((await call(getRoute.handler, '203.0.113.1', 'GET')).status).toBe(429);
+    // 同 IP 的 POST（消息推送）独立分桶：旧共享桶实现下这里会是 429
+    expect((await call(postRoute.handler, '203.0.113.1', 'POST')).status).toBe(200);
+  });
+
+  test('GET（URL 验证）与 POST（消息推送）分桶：POST 打满不影响 GET', async () => {
+    const { inbound } = makeInbound();
+    const router = createInboundRoutes({ inbound });
+    const getRoute = router.routes().find((r) => r.method === 'GET' && r.path === ROUTE_PATH)!;
+    const postRoute = router.routes().find((r) => r.method === 'POST' && r.path === ROUTE_PATH)!;
+
+    // 120 次 POST（消息推送）用尽 POST 桶
+    for (let i = 0; i < 120; i++) {
+      expect((await call(postRoute.handler, '203.0.113.1', 'POST')).status).toBe(200);
+    }
+    expect((await call(postRoute.handler, '203.0.113.1', 'POST')).status).toBe(429);
+    // 同 IP 的 GET（URL 验证）独立分桶：旧共享桶实现下这里会是 429
+    expect((await call(getRoute.handler, '203.0.113.1', 'GET')).status).toBe(200);
   });
 });

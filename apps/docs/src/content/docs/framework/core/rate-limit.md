@@ -202,18 +202,23 @@ interface RateLimitStore {
 
 ### 代理头信任
 
-默认情况下 `trustProxyHeaders` 为 `false`，限流键仅从直接连接的客户端 IP 获取。如果应用部署在反向代理（如 Nginx、Cloudflare）之后，需要显式开启：
+默认 `trustProxyHeaders` 为 `false`。限流键读取 `x-real-ip` 请求头：对真实 socket 请求，核心层 `wrapHandler` 会用 `server.requestIP()` 的结果无条件覆写该头（不可解析时删除），客户端无法伪造，直接暴露公网时即按客户端 IP 分桶。
+
+应用部署在反向代理（Nginx、Cloudflare 等）之后时，`requestIP` 只看到直连对端（代理出口地址），默认键退化为**按代理出口 IP 分桶**——同一代理后的所有客户端共享一个桶，可能被共同限流。这是优先防伪造的有意取舍；需要按真实客户端 IP 分桶时请提供 `keyFn` 自行解析 `X-Forwarded-For`（需确保代理覆写而非追加 XFF，或仅允许受信任代理写入）：
 
 ```typescript
 rateLimit({
   windowMs: 60_000,
   max: 100,
-  trustProxyHeaders: true,  // 信任 X-Forwarded-For
+  keyFn: (ctx) =>
+    ctx.request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown",
   store: createMemoryRateLimitStore(),
 });
 ```
 
-**警告**：在直接暴露给公网的环境中开启 `trustProxyHeaders`，攻击者可通过伪造 `X-Forwarded-For` 绕过限流。
+`trustProxyHeaders: true` 只影响 `x-real-ip` 缺失时的回退路径（读取 XFF/X-Real-IP），不改变 `x-real-ip` 存在时的默认键行为。
+
+**警告**：在直接暴露给公网的环境中开启 `trustProxyHeaders`，回退路径会信任可伪造的 `X-Forwarded-For`，攻击者可借此绕过限流。
 
 ### 多实例部署
 

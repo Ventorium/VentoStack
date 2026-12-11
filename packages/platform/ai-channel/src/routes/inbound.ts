@@ -19,7 +19,7 @@ import { routeDoc } from './schema';
 
 export function createInboundRoutes(deps: { inbound: InboundService }): Router {
   const router = createRouter();
-  // 入站限流：单渠道单 IP 每分钟 120 次（平台重投也够用）
+  // 入站限流：单渠道单 IP 每分钟 120 次，GET（URL 验证）与 POST（消息推送）分桶
   const rateLimiter = createInboundRateLimiter();
 
   async function handler(ctx: {
@@ -29,9 +29,11 @@ export function createInboundRoutes(deps: { inbound: InboundService }): Router {
     const channelId = ctx.params.channelId ?? '';
     if (!channelId) return new Response('not found', { status: 404 });
     // 限流 key 用真实客户端 IP（x-real-ip，核心层无条件覆写、客户端不可伪造），
-    // 不再依赖从不注入的 ctx.ip——那会使所有 IP 共用一个桶，限流失效
+    // 不再依赖从不注入的 ctx.ip——那会使所有 IP 共用一个桶，限流失效。
+    // key 含请求方法：GET（URL 验证）与 POST（消息推送）分桶，
+    // URL 验证的高频重试不会挤占消息推送配额（各端点独立 120 次/分钟）
     const ip = ctx.request.headers.get('x-real-ip') ?? 'unknown';
-    if (!rateLimiter.allow(`${channelId}:${ip}`)) {
+    if (!rateLimiter.allow(`${channelId}:${ip}:${ctx.request.method}`)) {
       return new Response('too many requests', { status: 429 });
     }
     return deps.inbound.handleWebhook(channelId, ctx.request);

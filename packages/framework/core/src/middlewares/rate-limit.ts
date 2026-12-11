@@ -31,6 +31,10 @@ export interface RateLimitOptions {
   /**
    * 是否信任代理头。
    * 默认 false，避免客户端通过伪造 X-Forwarded-For / X-Real-IP 绕过限流。
+   *
+   * 注意：该选项只影响 `x-real-ip` 缺失时的回退路径（getClientIPFromRequest）。
+   * 部署在反向代理之后时，wrapHandler 覆写的 x-real-ip 是代理出口 IP，默认键
+   * 按代理出口分桶（同一出口后的客户端共享桶）；需按真实客户端分桶请传 keyFn。
    */
   trustProxyHeaders?: boolean;
   /** 生成限流键的函数 */
