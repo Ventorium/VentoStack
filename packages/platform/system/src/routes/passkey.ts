@@ -31,8 +31,7 @@ function getClientIP(request: Request, trustedProxies: string[] = []): string {
   }
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded) return forwarded.split(',')[0]!.trim();
-  const realIP = request.headers.get('x-real-ip');
-  if (realIP) return realIP.trim();
+  // 无 X-Forwarded-For 时回退服务端注入的直接连接 IP（客户端无法伪造）
   return directIP;
 }
 

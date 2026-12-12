@@ -75,6 +75,6 @@ createOperationLogMiddleware(auditLog, {
 
 安全注意事项：
 - 空 `trustedProxies` 列表时，直接使用连接 IP，不读取任何代理头
-- 仅当直接连接 IP 在可信代理列表中时，才读取 X-Forwarded-For / X-Real-IP
+- 仅当直接连接 IP（wrapHandler 覆写的 x-real-ip）在可信代理列表中时，才读取 X-Forwarded-For 代理头
 - 支持 CIDR 格式（如 `10.0.0.0/8`）
 - 当前 CIDR 匹配仅支持 IPv4，IPv6 地址直接使用连接 IP

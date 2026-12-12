@@ -5,10 +5,11 @@
  * 导致所有客户端共用 `channelId:unknown` 一个桶——不同 IP 的配额互相挤占，
  * "按 IP 限流"名存实亡。
  *
- * 现在 key 取 `x-real-ip` 头：核心层 wrapHandler 用 server.requestIP() 的结果
- * **无条件覆写**该头（Bun 1.4.x 的 request.conn 不可用），客户端无法伪造；
+ * 现在 key 为 `channelId:x-real-ip:method`：核心层 wrapHandler 用 server.requestIP()
+ * 的结果**无条件覆写** x-real-ip 头（Bun 1.4.x 的 request.conn 不可用），客户端无法伪造；
  * x-forwarded-for 可被客户端任意伪造，故不读取。头缺失（如测试直连路由）时
- * 回退 'unknown'，退化为按渠道限流。
+ * IP 部分回退 'unknown'，退化为按渠道限流。方法并入 key 后 GET / POST 各自独立
+ * 配额，防 URL 验证（GET 高频重试）挤占消息推送（POST）的配额。
  */
 
 import { describe, expect, test } from 'bun:test';

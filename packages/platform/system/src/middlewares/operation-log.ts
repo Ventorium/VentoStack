@@ -384,8 +384,8 @@ function isTrustedProxy(ip: string, trusted: string[]): boolean {
  * 从请求中提取客户端 IP
  *
  * 逻辑：
- * 1. 获取直接连接 IP（Bun.requestIP）
- * 2. 如果直接连接 IP 在可信代理列表中，尝试从 X-Forwarded-For / X-Real-IP 读取真实 IP
+ * 1. 获取直接连接 IP（core wrapHandler 注入的 x-real-ip，服务端 requestIP 覆写，客户端不可伪造）
+ * 2. 如果直接连接 IP 在可信代理列表中，尝试从 X-Forwarded-For 代理头读取真实 IP
  * 3. 否则返回直接连接 IP
  *
  * 注意：当前 CIDR 可信代理匹配仅支持 IPv4。
@@ -428,9 +428,7 @@ function extractClientIP(request: Request, trustedProxies: string[]): string {
     const first = forwarded.split(',')[0]?.trim();
     if (first) return first;
   }
-  const realIP = request.headers.get('x-real-ip');
-  if (realIP) return realIP.trim();
-
+  // 无 X-Forwarded-For 时回退服务端注入的直接连接 IP（已剥离 IPv4-mapped 前缀）
   return directIP;
 }
 

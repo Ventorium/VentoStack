@@ -158,6 +158,40 @@ describe('OperationLogMiddleware', () => {
     expect(saveToDb.mock.calls[0]?.[0].location).toBe('未知');
   });
 
+  test('trusted proxy without XFF falls back to the server-injected direct IP', async () => {
+    const auditLog = createMockAuditStore();
+    const saveToDb = mock(async () => {});
+    const middleware = createOperationLogMiddleware(auditLog, {
+      saveToDb,
+      trustedProxies: ['10.0.0.0/8'],
+    });
+    const request = new Request('http://localhost/api/system/users', {
+      method: 'POST',
+      headers: { 'x-real-ip': '10.0.0.2' },
+    });
+
+    await middleware(mockCtx({ request }), mockNext());
+
+    expect(saveToDb.mock.calls[0]?.[0].ip).toBe('10.0.0.2');
+  });
+
+  test('trusted proxy without XFF falls back to the IPv4-mapped-stripped direct IP', async () => {
+    const auditLog = createMockAuditStore();
+    const saveToDb = mock(async () => {});
+    const middleware = createOperationLogMiddleware(auditLog, {
+      saveToDb,
+      trustedProxies: ['10.0.0.0/8'],
+    });
+    const request = new Request('http://localhost/api/system/users', {
+      method: 'POST',
+      headers: { 'x-real-ip': '::ffff:10.0.0.2' },
+    });
+
+    await middleware(mockCtx({ request }), mockNext());
+
+    expect(saveToDb.mock.calls[0]?.[0].ip).toBe('10.0.0.2');
+  });
+
   test('records PUT operations', async () => {
     const auditLog = createMockAuditStore();
     const middleware = createOperationLogMiddleware(auditLog);

@@ -20,7 +20,7 @@ import type { AuthService } from '../services/auth';
  * 从请求中提取客户端 IP（安全版本）
  * 直接连接 IP 取 core wrapHandler 注入的 x-real-ip（服务端 requestIP 覆写，
  * 客户端无法伪造；requestIP 不可解析时该头被删除 → 'unknown'）。
- * 仅当对端 IP 在可信代理列表中时，才读取 X-Forwarded-For / X-Real-IP 代理头。
+ * 仅当对端 IP 在可信代理列表中时，才读取 X-Forwarded-For 代理头；无 XFF 时回退直接连接 IP。
  */
 function extractClientIP(request: Request, trustedProxies: string[] = []): string {
   const directIP = request.headers.get('x-real-ip') ?? 'unknown';
@@ -41,9 +41,6 @@ function extractClientIP(request: Request, trustedProxies: string[] = []): strin
     const first = forwarded.split(',')[0]?.trim();
     if (first) return first;
   }
-  const realIP = request.headers.get('x-real-ip');
-  if (realIP) return realIP.trim();
-
   return directIP;
 }
 

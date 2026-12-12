@@ -31,7 +31,7 @@ GET /api/system/operation-logs?page=1&pageSize=10&username=admin&module=用户�
 
 ## IP 与位置
 
-只有直接连接地址命中 `trustedProxies` 配置时，系统才信任 `X-Forwarded-For` 或 `X-Real-IP`，防止客户端伪造来源地址。未配置可信代理时使用服务端注入的直接连接 IP。
+直接连接 IP 来自 core wrapHandler 注入的 `x-real-ip` 头（服务端 requestIP 覆写，客户端不可伪造）；仅当该地址命中 `trustedProxies` 配置时，系统才读取 `X-Forwarded-For` 代理头解析真实客户端 IP，否则一律使用服务端注入的直接连接 IP，防止客户端伪造来源地址。
 
 当前位置字段只做安全、确定性的地址分类：本机、内网或未知，不提供省市级 GeoIP。若需要地理位置，应接入可审计且可更新的 GeoIP 数据源，并明确失败降级、隐私和数据保留策略。
 
