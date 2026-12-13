@@ -11,6 +11,7 @@ import type { Middleware, Router } from '@ventostack/core';
 import type { AuthService } from '../services/auth';
 import type { ConfigService } from '../services/config';
 import type { PasskeyService } from '../services/passkey';
+import { stripIPv6Mapping } from '../utils/client-ip';
 
 const log = createTagLogger('passkey');
 
@@ -25,13 +26,18 @@ const IP_RATE_WINDOW = 60;
  * 客户端无法伪造；requestIP 不可解析时该头被删除 → 'unknown'）。仅可信代理可传递代理头。
  */
 function getClientIP(request: Request, trustedProxies: string[] = []): string {
-  const directIP = request.headers.get('x-real-ip') ?? 'unknown';
+  // 剥离 IPv4-mapped 前缀（::ffff:1.2.3.4 → 1.2.3.4），保证限流桶与审计日志 IP 一致
+  const directIP = stripIPv6Mapping(request.headers.get('x-real-ip') ?? 'unknown');
   if (trustedProxies.length === 0 || !trustedProxies.includes(directIP)) {
     return directIP;
   }
   const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0]!.trim();
-  // 无 X-Forwarded-For 时回退服务端注入的直接连接 IP（客户端无法伪造）
+  if (forwarded) {
+    // 首段可能为空串（如 ",1.2.3.4"）：空 IP 会退化出 passkey_ip: 这类共享桶，必须回退
+    const first = forwarded.split(',')[0]?.trim();
+    if (first) return first;
+  }
+  // 无 X-Forwarded-For（或首段为空）时回退服务端注入的直接连接 IP（客户端无法伪造）
   return directIP;
 }
 

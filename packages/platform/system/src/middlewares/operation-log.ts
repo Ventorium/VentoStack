@@ -8,6 +8,7 @@ import type { Middleware } from '@ventostack/core';
 import { isSensitiveFieldName } from '@ventostack/observability';
 import type { AuditStore } from '@ventostack/observability';
 import { describeIPLocation } from '../services/ip-location';
+import { stripIPv6Mapping } from '../utils/client-ip';
 
 const OPERATION_LOG_ACTIVE = Symbol('operationLogActive');
 
@@ -394,12 +395,6 @@ function isTrustedProxy(ip: string, trusted: string[]): boolean {
  * @param request - Request 对象
  * @param trustedProxies - 可信代理 IP/CIDR 列表
  */
-/** 去掉 IPv6 映射前缀，如 ::ffff:192.168.1.1 → 192.168.1.1 */
-function stripIPv6Mapping(ip: string): string {
-  if (ip.startsWith('::ffff:')) return ip.slice(7);
-  return ip;
-}
-
 function extractClientIP(request: Request, trustedProxies: string[]): string {
   // 对端 IP：core wrapHandler 注入的 x-real-ip（服务端 requestIP 覆写，客户端无法伪造；
   // requestIP 不可解析时该头被删除 → 'unknown'）。Bun 1.4.4 下 request.conn 不存在。

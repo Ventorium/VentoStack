@@ -15,6 +15,7 @@ import {
 } from '@ventostack/core';
 import type { Middleware, Router } from '@ventostack/core';
 import type { AuthService } from '../services/auth';
+import { stripIPv6Mapping } from '../utils/client-ip';
 
 /**
  * 从请求中提取客户端 IP（安全版本）
@@ -23,7 +24,8 @@ import type { AuthService } from '../services/auth';
  * 仅当对端 IP 在可信代理列表中时，才读取 X-Forwarded-For 代理头；无 XFF 时回退直接连接 IP。
  */
 function extractClientIP(request: Request, trustedProxies: string[] = []): string {
-  const directIP = request.headers.get('x-real-ip') ?? 'unknown';
+  // 剥离 IPv4-mapped 前缀（::ffff:1.2.3.4 → 1.2.3.4），与 operation-log 审计日志保持一致
+  const directIP = stripIPv6Mapping(request.headers.get('x-real-ip') ?? 'unknown');
 
   // 没有可信代理配置，返回直接连接 IP
   if (trustedProxies.length === 0) {
