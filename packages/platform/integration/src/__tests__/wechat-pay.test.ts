@@ -163,4 +163,73 @@ describe("createWeChatPayVerifier", () => {
     expect(result.valid).toBe(false);
     expect(result.reason).toBe("Missing public key");
   });
+
+  test("rejects stale timestamp outside tolerance (replay protection)", async () => {
+    const keys = await generateTestRsaKeys();
+    const timestamp = String(Math.floor(Date.now() / 1000) - 10 * 60); // 10 分钟前
+    const nonce = "replay-nonce";
+    const body = '{"id":"notify"}';
+
+    // 签名本身合法，但时间戳超出默认 5 分钟容差，应作为重放请求拒绝
+    const message = `${timestamp}\n${nonce}\n${body}\n`;
+    const signature = await rsaSign(keys.privateKey, message);
+
+    const result = await verifier.verify(
+      body,
+      {
+        "wechatpay-signature": signature,
+        "wechatpay-timestamp": timestamp,
+        "wechatpay-nonce": nonce,
+      },
+      { publicKey: keys.publicKeyPem },
+    );
+
+    expect(result.valid).toBe(false);
+    expect(result.reason).toBe("Timestamp outside tolerance");
+  });
+
+  test("honors custom timestampTolerance for older timestamps", async () => {
+    const keys = await generateTestRsaKeys();
+    const timestamp = String(Math.floor(Date.now() / 1000) - 10 * 60); // 10 分钟前
+    const nonce = "replay-nonce";
+    const body = '{"id":"notify"}';
+
+    const message = `${timestamp}\n${nonce}\n${body}\n`;
+    const signature = await rsaSign(keys.privateKey, message);
+
+    const result = await verifier.verify(
+      body,
+      {
+        "wechatpay-signature": signature,
+        "wechatpay-timestamp": timestamp,
+        "wechatpay-nonce": nonce,
+      },
+      { publicKey: keys.publicKeyPem, timestampTolerance: 30 * 60 * 1000 },
+    );
+
+    expect(result.valid).toBe(true);
+  });
+
+  test("rejects non-numeric timestamp", async () => {
+    const keys = await generateTestRsaKeys();
+    const timestamp = "not-a-number";
+    const nonce = "abc";
+    const body = '{"id":"notify"}';
+
+    const message = `${timestamp}\n${nonce}\n${body}\n`;
+    const signature = await rsaSign(keys.privateKey, message);
+
+    const result = await verifier.verify(
+      body,
+      {
+        "wechatpay-signature": signature,
+        "wechatpay-timestamp": timestamp,
+        "wechatpay-nonce": nonce,
+      },
+      { publicKey: keys.publicKeyPem },
+    );
+
+    expect(result.valid).toBe(false);
+    expect(result.reason).toBe("Invalid timestamp");
+  });
 });

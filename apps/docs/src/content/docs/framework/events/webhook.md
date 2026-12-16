@@ -130,7 +130,7 @@ app.post("/webhooks/stripe", async (ctx) => {
 | 钉钉 | `createDingTalkVerifier()` | HMAC-SHA256 | 签名在 URL query，通过 `config.extra` 传入 |
 | Slack | `createSlackVerifier()` | HMAC-SHA256 | `v0:` 前缀，5 分钟容差 |
 | Shopify | `createShopifyVerifier()` | HMAC-SHA256 | Base64 编码 |
-| 微信支付 | `createWeChatPayVerifier()` | RSA-SHA256 | 非对称验签，需平台证书公钥 |
+| 微信支付 | `createWeChatPayVerifier()` | RSA-SHA256 | 非对称验签，需平台证书公钥，5 分钟时间容差 |
 | 支付宝 | `createAlipayVerifier()` | RSA2 | 非对称验签，body params 通过 `config.extra.bodyParams` 传入 |
 
 ### 平台特殊配置

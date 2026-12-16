@@ -106,6 +106,7 @@ const verifier = createShopifyVerifier();
 
 - 需要微信支付平台证书公钥（PEM 格式）
 - 支持多证书：通过 `Wechatpay-Serial` 头匹配 `config.extra.certificates` 映射
+- 默认 5 分钟时间容差（防重放），时间戳为秒级，可通过 `config.timestampTolerance` 调整
 
 ```ts
 const verifier = createWeChatPayVerifier();
