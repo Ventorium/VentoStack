@@ -1,5 +1,11 @@
 # @ventostack/integration
 
+## 0.1.3
+
+### Patch Changes
+
+- [`74a8830`](https://github.com/Ventorium/VentoStack/commit/74a8830e4ede5ee250323636ba327ee60b0cd414) Thanks [@erguotou520](https://github.com/erguotou520)! - fix(integration): 微信支付 Webhook 验签补充时间戳容差窗口（默认 5 分钟，防重放，可通过 `config.timestampTolerance` 覆盖）
+
 ## 0.1.2
 
 ### Patch Changes
