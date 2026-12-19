@@ -23,6 +23,31 @@ export function assertValidIdentifier(name: string, context: string): void {
   }
 }
 
+/** 合法比较操作符白名单，防止操作符经原始插值注入 SQL */
+const VALID_OPS: readonly string[] = [
+  "=",
+  "!=",
+  ">",
+  ">=",
+  "<",
+  "<=",
+  "LIKE",
+  "IN",
+  "IS NULL",
+  "IS NOT NULL",
+];
+
+/**
+ * 验证比较操作符是否合法，不合法则抛出 TypeError。
+ */
+function assertValidOp(op: string, context: string): void {
+  if (!VALID_OPS.includes(op)) {
+    throw new TypeError(
+      `Invalid SQL operator in ${context}: "${op}". Allowed operators: ${VALID_OPS.join(", ")}`,
+    );
+  }
+}
+
 /**
  * 验证 limit / offset 数值。
  */
@@ -685,12 +710,14 @@ function createBuilder<T>(tableName: string, state: QueryState): QueryBuilder<T>
     },
 
     having(field: keyof T, op: string, value: unknown): QueryBuilder<T> {
+      assertValidOp(op, "having");
       const next = cloneState(state);
       next.havings.push({ field: field as string, op, value, connector: "AND" });
       return createBuilder<T>(tableName, next);
     },
 
     orHaving(field: keyof T, op: string, value: unknown): QueryBuilder<T> {
+      assertValidOp(op, "orHaving");
       const next = cloneState(state);
       next.havings.push({ field: field as string, op, value, connector: "OR" });
       return createBuilder<T>(tableName, next);
@@ -761,6 +788,9 @@ function createBuilder<T>(tableName: string, state: QueryState): QueryBuilder<T>
     },
 
     insertData(data: Record<string, unknown>): QueryBuilder<T> {
+      for (const key of Object.keys(data)) {
+        assertValidIdentifier(key, "insertData");
+      }
       const next = cloneState(state);
       next.operation = "insert";
       next.insertValues = data;
@@ -768,6 +798,9 @@ function createBuilder<T>(tableName: string, state: QueryState): QueryBuilder<T>
     },
 
     updateData(data: Record<string, unknown>): QueryBuilder<T> {
+      for (const key of Object.keys(data)) {
+        assertValidIdentifier(key, "updateData");
+      }
       const next = cloneState(state);
       next.operation = "update";
       next.updateValues = data;

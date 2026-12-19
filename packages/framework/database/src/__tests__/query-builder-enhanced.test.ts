@@ -84,6 +84,40 @@ describe("having", () => {
     );
     expect(params).toEqual(["%a%", 2]);
   });
+
+  test("having rejects invalid operator", () => {
+    const qb = createQueryBuilder(UserModel)
+      .select("age", "COUNT(*) as count")
+      .groupBy("age");
+    const badOp = "= 1 OR 1=1; --";
+    expect(() => qb.having("COUNT(*)", badOp, 1)).toThrow(TypeError);
+    expect(() => qb.having("COUNT(*)", badOp, 1)).toThrow("Invalid SQL operator in having");
+  });
+
+  test("orHaving rejects invalid operator", () => {
+    const qb = createQueryBuilder(UserModel)
+      .select("age", "COUNT(*) as count")
+      .groupBy("age")
+      .having("COUNT(*)", ">", 5);
+    const badOp = "= 1 OR 1=1; --";
+    expect(() => qb.orHaving("COUNT(*)", badOp, 1)).toThrow(TypeError);
+    expect(() => qb.orHaving("COUNT(*)", badOp, 1)).toThrow("Invalid SQL operator in orHaving");
+  });
+
+  test("having accepts all whitelisted operators", () => {
+    const base = "SELECT age, COUNT(*) as count FROM users GROUP BY age HAVING ";
+    for (const op of ["=", "!=", ">", ">=", "<", "<=", "LIKE", "IN"]) {
+      const value = op === "IN" ? [5, 6] : op === "LIKE" ? "%a%" : 5;
+      const qb = createQueryBuilder(UserModel)
+        .select("age", "COUNT(*) as count")
+        .groupBy("age")
+        .having("COUNT(*)", op, value);
+      const { text, params } = qb.toSQL();
+      const suffix = op === "IN" ? "COUNT(*) IN ($1, $2)" : `COUNT(*) ${op} $1`;
+      expect(text).toBe(`${base}${suffix}`);
+      expect(params).toEqual(op === "IN" ? [5, 6] : op === "LIKE" ? ["%a%"] : [5]);
+    }
+  });
 });
 
 describe("orWhere", () => {
@@ -277,5 +311,36 @@ describe("immutability", () => {
     const qb2 = qb1.withDeleted();
     expect(qb1.toSQL().text).toContain("deleted_at IS NULL");
     expect(qb2.toSQL().text).not.toContain("deleted_at IS NULL");
+  });
+});
+
+describe("insertData / updateData 标识符校验", () => {
+  test("insertData rejects invalid column key", () => {
+    const badKey = "name); DROP TABLE users; --";
+    const call = () => createQueryBuilder(UserModel).insertData({ [badKey]: "Alice" });
+    expect(call).toThrow(TypeError);
+    expect(call).toThrow("Invalid SQL identifier in insertData");
+  });
+
+  test("updateData rejects invalid column key", () => {
+    const badKey = "name = 'x'; --";
+    const qb = createQueryBuilder(UserModel).where("id", "=", 1);
+    const call = () => qb.updateData({ [badKey]: "Alice" });
+    expect(call).toThrow(TypeError);
+    expect(call).toThrow("Invalid SQL identifier in updateData");
+  });
+
+  test("insertData accepts valid column keys", () => {
+    const qb = createQueryBuilder(UserModel).insertData({ name: "Alice", age: 30 });
+    const { text, params } = qb.toSQL();
+    expect(text).toBe("INSERT INTO users (name, age) VALUES ($1, $2)");
+    expect(params).toEqual(["Alice", 30]);
+  });
+
+  test("updateData accepts valid column keys", () => {
+    const qb = createQueryBuilder(UserModel).where("id", "=", 1).updateData({ name: "Alice" });
+    const { text, params } = qb.toSQL();
+    expect(text).toBe("UPDATE users SET name = $1 WHERE id = $2");
+    expect(params).toEqual(["Alice", 1]);
   });
 });
