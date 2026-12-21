@@ -153,13 +153,23 @@ describe("NotificationService", () => {
 
       expect(calls.some((c) => c.text.includes("INSERT INTO sys_notify_user_read"))).toBe(true);
       expect(calls.some((c) => c.text.includes("ON CONFLICT"))).toBe(true);
+      expect(calls.some((c) => c.text.includes("DO NOTHING"))).toBe(true);
     });
 
     it("should batch mark messages as read", async () => {
       await service.markBatchRead("user-1", ["msg-1", "msg-2", "msg-3"]);
 
+      // 一次批量 upsert 写入全部已读记录，避免逐条 insert 的 N+1
       const readCalls = calls.filter((c) => c.text.includes("INSERT INTO sys_notify_user_read"));
-      expect(readCalls.length).toBe(3);
+      expect(readCalls.length).toBe(1);
+      expect(readCalls[0]!.text).toContain("ON CONFLICT (user_id, message_id)");
+      expect(readCalls[0]!.text).toContain("DO NOTHING");
+    });
+
+    it("should not call executor for empty id list", async () => {
+      await service.markBatchRead("user-1", []);
+
+      expect(calls.length).toBe(0);
     });
   });
 

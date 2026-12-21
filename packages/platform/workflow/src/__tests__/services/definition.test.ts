@@ -93,6 +93,30 @@ describe("DefinitionService", () => {
       ]);
       await expect(service.delete("d1")).rejects.toThrow("只有草稿状态");
     });
+
+    it("should batch delete all instance tasks in one statement", async () => {
+      results.set("SELECT * FROM sys_workflow_definition WHERE id", [
+        { id: "d1", status: 0 },
+      ]);
+      results.set("SELECT * FROM sys_workflow_instance WHERE definition_id", [
+        { id: "i1" },
+        { id: "i2" },
+      ]);
+      await service.delete("d1");
+      const taskDeletes = calls.filter((c) => c.text.includes("DELETE FROM sys_workflow_task"));
+      expect(taskDeletes.length).toBe(1);
+      expect(taskDeletes[0]!.text).toContain("instance_id IN");
+      expect(taskDeletes[0]!.params).toEqual(["i1", "i2"]);
+    });
+
+    it("should skip task delete when definition has no instances", async () => {
+      results.set("SELECT * FROM sys_workflow_definition WHERE id", [
+        { id: "d1", status: 0 },
+      ]);
+      results.set("SELECT * FROM sys_workflow_instance WHERE definition_id", []);
+      await service.delete("d1");
+      expect(calls.filter((c) => c.text.includes("DELETE FROM sys_workflow_task")).length).toBe(0);
+    });
   });
 
   describe("clone", () => {

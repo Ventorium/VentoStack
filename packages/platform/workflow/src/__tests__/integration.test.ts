@@ -120,12 +120,26 @@ describe("Workflow E2E Integration", () => {
       }]);
       results.set("SELECT * FROM sys_workflow_node WHERE definition_id", [
         { id: "n1", name: "开始", type: "start", config: null, position_x: 0, position_y: 0, sort: 0 },
+        { id: "n2", name: "结束", type: "end", config: null, position_x: 200, position_y: 0, sort: 1 },
       ]);
-      results.set("SELECT * FROM sys_workflow_edge WHERE definition_id", []);
+      // e2 指向不存在的节点，应被过滤（孤儿边）
+      results.set("SELECT * FROM sys_workflow_edge WHERE definition_id", [
+        { id: "e1", source_node_id: "n1", target_node_id: "n2", name: null, sort: 0, config: null },
+        { id: "e2", source_node_id: "n1", target_node_id: "orphan", name: null, sort: 1, config: null },
+      ]);
 
       const cloned = await service.cloneDefinition("d1");
       expect(cloned.id).toBeTruthy();
       expect(calls.some((c) => c.text.includes("INSERT INTO sys_workflow_definition"))).toBe(true);
+      // 节点一次批量插入（2 行 × 8 列）
+      const nodeInserts = calls.filter((c) => c.text.includes("INSERT INTO sys_workflow_node"));
+      expect(nodeInserts.length).toBe(1);
+      expect(nodeInserts[0]!.text).toContain("($1, $2, $3, $4, $5, $6, $7, $8), ($9, $10, $11, $12, $13, $14, $15, $16)");
+      expect(nodeInserts[0]!.params).toHaveLength(16);
+      // 边一次批量插入（仅 e1，7 列；孤儿边 e2 被过滤）
+      const edgeInserts = calls.filter((c) => c.text.includes("INSERT INTO sys_workflow_edge"));
+      expect(edgeInserts.length).toBe(1);
+      expect(edgeInserts[0]!.params).toHaveLength(7);
     });
   });
 

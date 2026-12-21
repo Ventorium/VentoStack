@@ -143,26 +143,25 @@ export function createGenService(deps: {
         status: 0,
       });
 
-      // Insert column records
-      for (let i = 0; i < schema.columns.length; i++) {
-        const col = schema.columns[i]!;
-        const tsType = sqlTypeToTs(col.type);
-        await db.query(GenTableColumnModel).insert({
-          id: crypto.randomUUID(),
-          table_id: tableId,
-          column_name: col.name,
-          column_type: col.type,
-          typescript_type: tsType,
-          field_name: toCamelCase(col.name),
-          field_comment: col.comment ?? null,
-          is_primary: col.isPrimary,
-          is_nullable: col.nullable,
-          is_list: !col.isPrimary,
-          is_insert: !col.isPrimary,
-          is_update: !col.isPrimary,
-          is_query: false,
-          sort: i,
-        });
+      // Insert column records — 预计算全部行后一次批量插入，避免逐列 insert 的 N+1
+      const columnRows = schema.columns.map((col, i) => ({
+        id: crypto.randomUUID(),
+        table_id: tableId,
+        column_name: col.name,
+        column_type: col.type,
+        typescript_type: sqlTypeToTs(col.type),
+        field_name: toCamelCase(col.name),
+        field_comment: col.comment ?? null,
+        is_primary: col.isPrimary,
+        is_nullable: col.nullable,
+        is_list: !col.isPrimary,
+        is_insert: !col.isPrimary,
+        is_update: !col.isPrimary,
+        is_query: false,
+        sort: i,
+      }));
+      if (columnRows.length > 0) {
+        await db.query(GenTableColumnModel).batchInsert(columnRows);
       }
 
       return { tableId };

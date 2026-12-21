@@ -171,6 +171,71 @@ describe("QueryExecutor.batchInsert", () => {
   });
 });
 
+describe("QueryExecutor.upsert", () => {
+  test("executes ON CONFLICT DO UPDATE", async () => {
+    const { executor, calls } = createMockExecutor();
+
+    const db = createDatabase({ executor });
+    await db.query(UserModel).upsert(
+      [
+        { email: "alice@test.com", name: "Alice" },
+        { email: "bob@test.com", name: "Bob" },
+      ],
+      ["email"],
+      ["name"],
+    );
+
+    expect(calls.length).toBe(1);
+    expect(calls[0]!.text).toBe(
+      "INSERT INTO users (email, name) VALUES ($1, $2), ($3, $4) ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name",
+    );
+    expect(calls[0]!.params).toEqual(["alice@test.com", "Alice", "bob@test.com", "Bob"]);
+  });
+
+  test("executes ON CONFLICT DO NOTHING without updateColumns", async () => {
+    const { executor, calls } = createMockExecutor();
+
+    const db = createDatabase({ executor });
+    await db.query(UserModel).upsert([{ email: "alice@test.com", name: "Alice" }], ["email"]);
+
+    expect(calls.length).toBe(1);
+    expect(calls[0]!.text).toBe("INSERT INTO users (email, name) VALUES ($1, $2) ON CONFLICT (email) DO NOTHING");
+  });
+
+  test("multiple conflict columns and update columns", async () => {
+    const { executor, calls } = createMockExecutor();
+
+    const db = createDatabase({ executor });
+    await db
+      .query(UserModel)
+      .upsert([{ email: "a@t.com", name: "A", age: 20 }], ["email", "name"], ["age"]);
+
+    expect(calls[0]!.text).toBe(
+      "INSERT INTO users (email, name, age) VALUES ($1, $2, $3) ON CONFLICT (email, name) DO UPDATE SET age = EXCLUDED.age",
+    );
+    expect(calls[0]!.params).toEqual(["a@t.com", "A", 20]);
+  });
+
+  test("empty rows does nothing", async () => {
+    const { executor, calls } = createMockExecutor();
+
+    const db = createDatabase({ executor });
+    await db.query(UserModel).upsert([], ["email"]);
+
+    expect(calls.length).toBe(0);
+  });
+
+  test("validation errors propagate before any SQL is issued", async () => {
+    const { executor, calls } = createMockExecutor();
+
+    const db = createDatabase({ executor });
+    await expect(db.query(UserModel).upsert([{ email: "a@t.com" }], [])).rejects.toThrow(
+      "upsert requires a non-empty conflictColumns array",
+    );
+    expect(calls.length).toBe(0);
+  });
+});
+
 describe("QueryExecutor.hardDelete", () => {
   test("hard delete on softDelete model", async () => {
     const { executor, calls } = createMockExecutor();

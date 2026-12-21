@@ -32,14 +32,14 @@ describe("GenService", () => {
       expect(tableId).toBeTruthy();
       // Should call readTableSchema
       expect(readTableSchema).toHaveBeenCalledWith(executor, "sys_user");
-      // Should insert table + 5 columns = 6 executor calls
-      expect(calls.length).toBe(6);
+      // table insert + 一次批量 column insert = 2 次 executor 调用
+      expect(calls.length).toBe(2);
       // First call is INSERT INTO sys_gen_table
       expect(calls[0]!.text).toContain("INSERT INTO sys_gen_table");
-      // Remaining are INSERT INTO sys_gen_table_column
-      for (let i = 1; i <= 5; i++) {
-        expect(calls[i]!.text).toContain("INSERT INTO sys_gen_table_column");
-      }
+      // 第二次是一次批量插入全部 5 列（5 行 × 14 键 = 70 个参数）
+      expect(calls[1]!.text).toContain("INSERT INTO sys_gen_table_column");
+      expect(calls[1]!.params).toHaveLength(70);
+      expect(calls[1]!.params).toEqual(expect.arrayContaining(["id", "name", "description", "status", "created_at"]));
     });
 
     it("should use author when provided", async () => {

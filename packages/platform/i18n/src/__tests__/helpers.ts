@@ -210,6 +210,26 @@ export function createMockDatabase(mockExecutor: ReturnType<typeof createMockExe
         const sql = `INSERT INTO ${state.tableName} (${cols.join(", ")}) VALUES ${allPlaceholders.join(", ")}`;
         await executor(sql, allVals);
       },
+      async upsert(rows: Record<string, unknown>[], conflictColumns: string[], updateColumns?: string[]) {
+        if (rows.length === 0) return;
+        const cols = Object.keys(rows[0]!);
+        const allPlaceholders: string[] = [];
+        const allVals: unknown[] = [];
+        for (const data of rows) {
+          const vals = cols.map((c) => data[c]);
+          const start = allVals.length;
+          allPlaceholders.push(`(${vals.map((_, i) => `$${start + i + 1}`).join(", ")})`);
+          allVals.push(...vals);
+        }
+        let sql = `INSERT INTO ${state.tableName} (${cols.join(", ")}) VALUES ${allPlaceholders.join(", ")}`;
+        sql += ` ON CONFLICT (${conflictColumns.join(", ")})`;
+        if (updateColumns && updateColumns.length > 0) {
+          sql += ` DO UPDATE SET ${updateColumns.map((c) => `${c} = EXCLUDED.${c}`).join(", ")}`;
+        } else {
+          sql += " DO NOTHING";
+        }
+        await executor(sql, allVals);
+      },
       async update(data: Record<string, unknown>) {
         const entries = Object.entries(data);
         const setParts: string[] = [];

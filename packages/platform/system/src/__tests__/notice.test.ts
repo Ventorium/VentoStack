@@ -11,6 +11,7 @@ function setup() {
   const mockExec = createMockExecutor();
   const { db, registerModel, calls } = createMockDatabase(mockExec);
   registerModel('sys_notice', 'sys_notice', true);
+  registerModel('sys_user_notice', 'sys_user_notice', false);
   const noticeService = createNoticeService({ db, tenantId: 'default' });
   return { noticeService, executor: mockExec.executor, calls, results: mockExec.results };
 }
@@ -260,5 +261,38 @@ describe('NoticeService', () => {
     }
     expect(error).toBeInstanceOf(VentoStackError);
     expect((error as VentoStackError).code).toBe(404);
+  });
+
+  test('markBatchRead upserts user-notice records in one statement', async () => {
+    const s = setup();
+    s.results.set('SELECT id FROM sys_notice WHERE tenant_id', [{ id: 'n1' }, { id: 'n2' }]);
+
+    await s.noticeService.markBatchRead('u-1', ['n1', 'n2']);
+
+    // 一次过滤查询 + 一次批量 upsert，避免逐条 raw 的 N+1
+    const selectCalls = s.calls.filter((c) => c.text.includes('SELECT id FROM sys_notice'));
+    expect(selectCalls.length).toBe(1);
+    expect(selectCalls[0]!.params).toEqual(['default', 'n1', 'n2', 1]);
+
+    const insertCalls = s.calls.filter((c) => c.text.includes('INSERT INTO sys_user_notice'));
+    expect(insertCalls.length).toBe(1);
+    expect(insertCalls[0]!.text).toContain('ON CONFLICT (tenant_id, user_id, notice_id)');
+    expect(insertCalls[0]!.text).toContain('DO NOTHING');
+    expect(insertCalls[0]!.params).toHaveLength(8);
+    expect(insertCalls[0]!.params!.slice(0, 3)).toEqual(['default', 'u-1', 'n1']);
+  });
+
+  test('markBatchRead does nothing for empty id list', async () => {
+    const s = setup();
+    await s.noticeService.markBatchRead('u-1', []);
+    expect(s.calls.length).toBe(0);
+  });
+
+  test('markBatchRead skips upsert when no valid notice found', async () => {
+    const s = setup();
+    s.results.set('SELECT id FROM sys_notice WHERE tenant_id', []);
+    await s.noticeService.markBatchRead('u-1', ['n-x']);
+    expect(s.calls.some((c) => c.text.includes('SELECT id FROM sys_notice'))).toBe(true);
+    expect(s.calls.some((c) => c.text.includes('INSERT INTO sys_user_notice'))).toBe(false);
   });
 });

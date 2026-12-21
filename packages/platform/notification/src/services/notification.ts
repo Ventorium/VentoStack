@@ -3,7 +3,7 @@
  */
 
 import type { Database } from '@ventostack/database';
-import { NotifyMessageModel, NotifyTemplateModel } from '../models';
+import { NotifyMessageModel, NotifyTemplateModel, NotifyUserReadModel } from '../models';
 
 /** 通知通道接口 */
 export interface NotifyChannel {
@@ -336,24 +336,30 @@ export function createNotificationService(deps: NotificationServiceDeps): Notifi
     },
 
     async markRead(userId, messageId) {
-      // ON CONFLICT — keep as db.raw
-      await db.raw(
-        `INSERT INTO sys_notify_user_read (id, user_id, message_id, read_at)
-         VALUES ($1, $2, $3, NOW())
-         ON CONFLICT (user_id, message_id) DO NOTHING`,
-        [crypto.randomUUID(), userId, messageId],
-      );
+      // 结构化 upsert — ON CONFLICT (user_id, message_id) DO NOTHING
+      await db
+        .query(NotifyUserReadModel)
+        .upsert(
+          [{ id: crypto.randomUUID(), user_id: userId, message_id: messageId, read_at: new Date() }],
+          ['user_id', 'message_id'],
+        );
     },
 
     async markBatchRead(userId, messageIds) {
-      for (const messageId of messageIds) {
-        await db.raw(
-          `INSERT INTO sys_notify_user_read (id, user_id, message_id, read_at)
-           VALUES ($1, $2, $3, NOW())
-           ON CONFLICT (user_id, message_id) DO NOTHING`,
-          [crypto.randomUUID(), userId, messageId],
+      // 结构化 upsert — 一次批量 ON CONFLICT (user_id, message_id) DO NOTHING，避免逐条 raw 的 N+1
+      if (messageIds.length === 0) return;
+      const now = new Date();
+      await db
+        .query(NotifyUserReadModel)
+        .upsert(
+          messageIds.map((messageId) => ({
+            id: crypto.randomUUID(),
+            user_id: userId,
+            message_id: messageId,
+            read_at: now,
+          })),
+          ['user_id', 'message_id'],
         );
-      }
     },
 
     async retry(messageId) {

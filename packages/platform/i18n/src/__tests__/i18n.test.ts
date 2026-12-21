@@ -164,8 +164,14 @@ describe("I18nService", () => {
       });
 
       expect(count).toBe(3);
+      // 一次批量 upsert 写入全部消息，避免逐条 insert 的 N+1
       const insertCalls = calls.filter((c) => c.text.includes("INSERT INTO sys_i18n_message"));
-      expect(insertCalls.length).toBe(3);
+      expect(insertCalls.length).toBe(1);
+      expect(insertCalls[0]!.text).toContain("ON CONFLICT (locale, code)");
+      expect(insertCalls[0]!.text).toContain("DO UPDATE SET");
+      expect(insertCalls[0]!.text).toContain("EXCLUDED.value");
+      expect(insertCalls[0]!.text).toContain("EXCLUDED.module");
+      expect(insertCalls[0]!.text).toContain("EXCLUDED.updated_at");
     });
 
     it("should support module parameter", async () => {

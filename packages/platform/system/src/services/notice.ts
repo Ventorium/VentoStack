@@ -5,7 +5,7 @@
 
 import { NotFoundError, VentoStackError } from '@ventostack/core';
 import type { Database } from '@ventostack/database';
-import { NoticeModel } from '../models/notice';
+import { NoticeModel, UserNoticeModel } from '../models/notice';
 
 /** 分页查询结果 */
 export interface PaginatedResult<T> {
@@ -283,15 +283,26 @@ export function createNoticeService(deps: { db: Database; tenantId: string }): N
   async function markBatchRead(userId: string, noticeIds: string[]): Promise<void> {
     if (noticeIds.length === 0) return;
     const now = new Date();
-    for (const noticeId of noticeIds) {
-      await db.raw(
-        `INSERT INTO sys_user_notice (tenant_id, user_id, notice_id, read_at)
-         SELECT $1, $2, n.id, $4 FROM sys_notice n
-         WHERE n.tenant_id = $1 AND n.id = $3 AND n.status = 1 AND n.deleted_at IS NULL
-         ON CONFLICT DO NOTHING`,
-        [deps.tenantId, userId, noticeId, now],
+    // 先过滤本租户内已发布且未删除的有效通知，再一次批量 upsert，避免逐条 raw 的 N+1
+    const valid = await db
+      .query(NoticeModel)
+      .where('tenant_id', '=', deps.tenantId)
+      .where('id', 'IN', noticeIds)
+      .where('status', '=', 1)
+      .select('id')
+      .list();
+    if (valid.length === 0) return;
+    await db
+      .query(UserNoticeModel)
+      .upsert(
+        valid.map((n) => ({
+          tenant_id: deps.tenantId,
+          user_id: userId,
+          notice_id: n.id,
+          read_at: now,
+        })),
+        ['tenant_id', 'user_id', 'notice_id'],
       );
-    }
   }
 
   async function listPublishedForUser(

@@ -169,6 +169,19 @@ export interface QueryBuilder<T = unknown> {
    */
   batchInsert(rows: Record<string, unknown>[], fields?: string[]): QueryBuilder<T>;
 
+  // 结构化 upsert
+  /**
+   * 结构化 upsert（INSERT ... ON CONFLICT）。
+   * @param rows — 待 upsert 的行数据数组（所有行必须具有相同的字段键）
+   * @param conflictColumns — 触发冲突的唯一约束列（必须包含在行字段中）
+   * @param updateColumns — 冲突时更新的列（必须包含在行字段中；缺省或空数组时退化为 DO NOTHING）
+   */
+  upsert(
+    rows: Record<string, unknown>[],
+    conflictColumns: string[],
+    updateColumns?: string[],
+  ): QueryBuilder<T>;
+
   // 乐观锁
   /**
    * 启用乐观锁（UPDATE 时自动 version + 1 并校验）。
@@ -205,7 +218,7 @@ export interface QueryBuilder<T = unknown> {
   deleteQuery(): QueryBuilder<T>;
 
   /** 获取当前操作类型 */
-  getOperation(): "select" | "insert" | "update" | "delete";
+  getOperation(): "select" | "insert" | "update" | "delete" | "upsert";
 }
 
 /**
@@ -213,7 +226,7 @@ export interface QueryBuilder<T = unknown> {
  */
 interface QueryState {
   /** 当前操作类型 */
-  operation: "select" | "insert" | "update" | "delete";
+  operation: "select" | "insert" | "update" | "delete" | "upsert";
   /** SELECT 字段列表 */
   fields: string[];
   /** WHERE 条件列表 */
@@ -238,6 +251,12 @@ interface QueryState {
   batchInsertRows: Record<string, unknown>[] | undefined;
   /** 批量插入字段 */
   batchInsertFields: string[] | undefined;
+  /** upsert 行数据 */
+  upsertRows: Record<string, unknown>[] | undefined;
+  /** upsert 字段 */
+  upsertFields: string[] | undefined;
+  /** upsert 冲突配置（updateColumns 为 null 表示 DO NOTHING） */
+  upsertConflict: { columns: string[]; updateColumns: string[] | null } | undefined;
   /** 乐观锁子句 */
   versionClause: VersionClause | undefined;
   /** 是否强制物理删除 */
@@ -274,6 +293,16 @@ function cloneState(state: QueryState): QueryState {
       ? state.batchInsertRows.map((r) => ({ ...r }))
       : undefined,
     batchInsertFields: state.batchInsertFields ? [...state.batchInsertFields] : undefined,
+    upsertRows: state.upsertRows ? state.upsertRows.map((r) => ({ ...r })) : undefined,
+    upsertFields: state.upsertFields ? [...state.upsertFields] : undefined,
+    upsertConflict: state.upsertConflict
+      ? {
+          columns: [...state.upsertConflict.columns],
+          updateColumns: state.upsertConflict.updateColumns
+            ? [...state.upsertConflict.updateColumns]
+            : null,
+        }
+      : undefined,
     versionClause: state.versionClause ? { ...state.versionClause } : undefined,
     isHardDelete: state.isHardDelete,
     isRestore: state.isRestore,
@@ -521,6 +550,49 @@ function buildInsertSQL(tableName: string, state: QueryState): { text: string; p
 }
 
 /**
+ * 构建 INSERT ... ON CONFLICT 语句（结构化 upsert）。
+ * @param tableName — 表名
+ * @param state — 查询状态
+ * @returns SQL 文本与参数数组
+ */
+function buildUpsertSQL(tableName: string, state: QueryState): { text: string; params: unknown[] } {
+  const rows = state.upsertRows;
+  const fields = state.upsertFields;
+  const conflict = state.upsertConflict;
+  if (!rows || rows.length === 0 || !fields || fields.length === 0 || !conflict) {
+    throw new TypeError(
+      "UPSERT operation requires upsert data. Call upsert() before toSQL().",
+    );
+  }
+
+  const params: unknown[] = [];
+  let paramIndex = 1;
+  const rowPlaceholders: string[] = [];
+
+  for (const row of rows) {
+    const placeholders: string[] = [];
+    for (const f of fields) {
+      placeholders.push(`$${paramIndex++}`);
+      params.push(row[f]);
+    }
+    rowPlaceholders.push(`(${placeholders.join(", ")})`);
+  }
+
+  let text = `INSERT INTO ${tableName} (${fields.join(", ")}) VALUES ${rowPlaceholders.join(", ")}`;
+  text += ` ON CONFLICT (${conflict.columns.join(", ")})`;
+
+  const updateCols = conflict.updateColumns;
+  if (updateCols && updateCols.length > 0) {
+    const assignments = updateCols.map((c) => `${c} = EXCLUDED.${c}`).join(", ");
+    text += ` DO UPDATE SET ${assignments}`;
+  } else {
+    text += ` DO NOTHING`;
+  }
+
+  return { text, params };
+}
+
+/**
  * 构建 UPDATE 语句（支持乐观锁）。
  * @param tableName — 表名
  * @param state — 查询状态
@@ -738,6 +810,52 @@ function createBuilder<T>(tableName: string, state: QueryState): QueryBuilder<T>
       return createBuilder<T>(tableName, next);
     },
 
+    upsert(
+      rows: Record<string, unknown>[],
+      conflictColumns: string[],
+      updateColumns?: string[],
+    ): QueryBuilder<T> {
+      if (rows.length === 0) {
+        throw new TypeError("upsert requires at least one row");
+      }
+      if (!Array.isArray(conflictColumns) || conflictColumns.length === 0) {
+        throw new TypeError("upsert requires a non-empty conflictColumns array");
+      }
+      const resolvedFields = Object.keys(rows[0] ?? {});
+      for (const f of resolvedFields) {
+        assertValidIdentifier(f, "upsert");
+      }
+      for (let i = 1; i < rows.length; i++) {
+        const keys = Object.keys(rows[i]!);
+        if (keys.length !== resolvedFields.length || keys.some((k, idx) => resolvedFields[idx] !== k)) {
+          throw new TypeError("upsert rows must all have the same field keys");
+        }
+      }
+      const fieldSet = new Set(resolvedFields);
+      for (const c of conflictColumns) {
+        assertValidIdentifier(c, "upsert");
+        if (!fieldSet.has(c)) {
+          throw new TypeError(`upsert conflict column "${c}" must be present in row fields`);
+        }
+      }
+      const resolvedUpdates = updateColumns ?? [];
+      for (const c of resolvedUpdates) {
+        assertValidIdentifier(c, "upsert");
+        if (!fieldSet.has(c)) {
+          throw new TypeError(`upsert update column "${c}" must be present in row fields`);
+        }
+      }
+      const next = cloneState(state);
+      next.operation = "upsert";
+      next.upsertRows = rows;
+      next.upsertFields = resolvedFields;
+      next.upsertConflict = {
+        columns: conflictColumns,
+        updateColumns: resolvedUpdates.length > 0 ? resolvedUpdates : null,
+      };
+      return createBuilder<T>(tableName, next);
+    },
+
     withVersion(field: keyof T, currentVersion: number): QueryBuilder<T> {
       assertValidIdentifier(field as string, "withVersion");
       const next = cloneState(state);
@@ -784,6 +902,8 @@ function createBuilder<T>(tableName: string, state: QueryState): QueryBuilder<T>
           return buildUpdateSQL(tableName, state);
         case "delete":
           return buildDeleteSQL(tableName, state);
+        case "upsert":
+          return buildUpsertSQL(tableName, state);
       }
     },
 
@@ -813,7 +933,7 @@ function createBuilder<T>(tableName: string, state: QueryState): QueryBuilder<T>
       return createBuilder<T>(tableName, next);
     },
 
-    getOperation(): "select" | "insert" | "update" | "delete" {
+    getOperation(): "select" | "insert" | "update" | "delete" | "upsert" {
       return state.operation;
     },
   };
@@ -844,6 +964,9 @@ export function createQueryBuilder<T = unknown>(
     havings: [],
     batchInsertRows: undefined,
     batchInsertFields: undefined,
+    upsertRows: undefined,
+    upsertFields: undefined,
+    upsertConflict: undefined,
     versionClause: undefined,
     isHardDelete: false,
     isRestore: false,

@@ -193,6 +193,149 @@ describe("batchInsert", () => {
   });
 });
 
+describe("upsert", () => {
+  test("single row DO UPDATE", () => {
+    const qb = createQueryBuilder(UserModel).upsert(
+      [{ email: "alice@test.com", name: "Alice" }],
+      ["email"],
+      ["name"],
+    );
+    const { text, params } = qb.toSQL();
+    expect(text).toBe(
+      "INSERT INTO users (email, name) VALUES ($1, $2) ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name",
+    );
+    expect(params).toEqual(["alice@test.com", "Alice"]);
+  });
+
+  test("single row DO NOTHING (no updateColumns)", () => {
+    const qb = createQueryBuilder(UserModel).upsert(
+      [{ email: "alice@test.com", name: "Alice" }],
+      ["email"],
+    );
+    const { text, params } = qb.toSQL();
+    expect(text).toBe("INSERT INTO users (email, name) VALUES ($1, $2) ON CONFLICT (email) DO NOTHING");
+    expect(params).toEqual(["alice@test.com", "Alice"]);
+  });
+
+  test("multiple rows DO UPDATE increments $N across rows", () => {
+    const qb = createQueryBuilder(UserModel).upsert(
+      [
+        { email: "a@t.com", name: "A", age: 20 },
+        { email: "b@t.com", name: "B", age: 25 },
+      ],
+      ["email"],
+      ["name", "age"],
+    );
+    const { text, params } = qb.toSQL();
+    expect(text).toBe(
+      "INSERT INTO users (email, name, age) VALUES ($1, $2, $3), ($4, $5, $6) ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, age = EXCLUDED.age",
+    );
+    expect(params).toEqual(["a@t.com", "A", 20, "b@t.com", "B", 25]);
+  });
+
+  test("multiple conflict columns", () => {
+    const qb = createQueryBuilder(UserModel).upsert(
+      [{ email: "a@t.com", name: "A", age: 20 }],
+      ["email", "name"],
+      ["age"],
+    );
+    const { text, params } = qb.toSQL();
+    expect(text).toBe(
+      "INSERT INTO users (email, name, age) VALUES ($1, $2, $3) ON CONFLICT (email, name) DO UPDATE SET age = EXCLUDED.age",
+    );
+    expect(params).toEqual(["a@t.com", "A", 20]);
+  });
+
+  test("updateColumns may overlap conflict columns", () => {
+    const qb = createQueryBuilder(UserModel).upsert(
+      [{ email: "a@t.com", name: "A" }],
+      ["email"],
+      ["email", "name"],
+    );
+    const { text } = qb.toSQL();
+    expect(text).toBe(
+      "INSERT INTO users (email, name) VALUES ($1, $2) ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email, name = EXCLUDED.name",
+    );
+  });
+
+  test("empty updateColumns array falls back to DO NOTHING", () => {
+    const qb = createQueryBuilder(UserModel).upsert([{ email: "a@t.com", name: "A" }], ["email"], []);
+    const { text } = qb.toSQL();
+    expect(text).toContain(" DO NOTHING");
+    expect(text).not.toContain("DO UPDATE");
+  });
+
+  test("upsert sets operation to upsert", () => {
+    const qb = createQueryBuilder(UserModel).upsert([{ email: "a@t.com" }], ["email"]);
+    expect(qb.getOperation()).toBe("upsert");
+  });
+
+  test("rejects empty rows", () => {
+    const call = () => createQueryBuilder(UserModel).upsert([], ["email"]);
+    expect(call).toThrow(TypeError);
+    expect(call).toThrow("upsert requires at least one row");
+  });
+
+  test("rejects non-array conflictColumns", () => {
+    const call = () =>
+      createQueryBuilder(UserModel).upsert([{ email: "a@t.com" }], "email" as unknown as string[]);
+    expect(call).toThrow(TypeError);
+    expect(call).toThrow("upsert requires a non-empty conflictColumns array");
+  });
+
+  test("rejects empty conflictColumns", () => {
+    const call = () => createQueryBuilder(UserModel).upsert([{ email: "a@t.com" }], []);
+    expect(call).toThrow("upsert requires a non-empty conflictColumns array");
+  });
+
+  test("rejects invalid row field identifier", () => {
+    const badKey = "name); DROP TABLE users; --";
+    const call = () => createQueryBuilder(UserModel).upsert([{ [badKey]: "A" }], ["name"]);
+    expect(call).toThrow(TypeError);
+    expect(call).toThrow("Invalid SQL identifier in upsert");
+  });
+
+  test("rejects invalid conflict column identifier", () => {
+    const badCol = "email; DROP TABLE users; --";
+    const call = () => createQueryBuilder(UserModel).upsert([{ email: "a@t.com" }], [badCol]);
+    expect(call).toThrow(TypeError);
+    expect(call).toThrow("Invalid SQL identifier in upsert");
+  });
+
+  test("rejects mismatched row keys", () => {
+    const call = () =>
+      createQueryBuilder(UserModel).upsert(
+        [
+          { email: "a@t.com", name: "A" },
+          { email: "b@t.com" },
+        ],
+        ["email"],
+      );
+    expect(call).toThrow("upsert rows must all have the same field keys");
+  });
+
+  test("rejects conflict column not present in row fields", () => {
+    const call = () => createQueryBuilder(UserModel).upsert([{ name: "A" }], ["email"]);
+    expect(call).toThrow('upsert conflict column "email" must be present in row fields');
+  });
+
+  test("rejects update column not present in row fields", () => {
+    const call = () =>
+      createQueryBuilder(UserModel).upsert([{ email: "a@t.com", name: "A" }], ["email"], ["age"]);
+    expect(call).toThrow('upsert update column "age" must be present in row fields');
+  });
+
+  test("does not mutate original builder", () => {
+    const qb1 = createQueryBuilder(UserModel).where("id", "=", 1);
+    const qb2 = qb1.upsert([{ email: "a@t.com", name: "A" }], ["email"], ["name"]);
+    expect(qb1.getOperation()).toBe("select");
+    expect(qb1.toSQL().text).toBe("SELECT * FROM users WHERE id = $1");
+    expect(qb2.toSQL().text).toBe(
+      "INSERT INTO users (email, name) VALUES ($1, $2) ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name",
+    );
+  });
+});
+
 describe("withVersion", () => {
   test("adds version check to update", () => {
     const qb = createQueryBuilder(PostModel)

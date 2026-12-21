@@ -197,19 +197,21 @@ export function createI18nService(deps: I18nServiceDeps): I18nService {
     },
 
     async importMessages(locale, messages, module) {
-      let count = 0;
-      for (const [code, value] of Object.entries(messages)) {
-        const id = crypto.randomUUID();
-        // ON CONFLICT pattern — use db.raw
-        await db.raw(
-          `INSERT INTO sys_i18n_message (id, locale, code, value, module, created_at, updated_at)
-           VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
-           ON CONFLICT (locale, code) DO UPDATE SET value = $4, module = $5, updated_at = NOW()`,
-          [id, locale, code, value, module ?? null],
-        );
-        count++;
+      // 结构化 upsert — 一次批量 ON CONFLICT (locale, code) DO UPDATE，避免逐条 raw 的 N+1
+      const now = new Date();
+      const rows = Object.entries(messages).map(([code, value]) => ({
+        id: crypto.randomUUID(),
+        locale,
+        code,
+        value,
+        module: module ?? null,
+        created_at: now,
+        updated_at: now,
+      }));
+      if (rows.length > 0) {
+        await db.query(I18nMessageModel).upsert(rows, ["locale", "code"], ["value", "module", "updated_at"]);
       }
-      return count;
+      return rows.length;
     },
   };
 }

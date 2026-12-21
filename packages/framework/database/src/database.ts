@@ -130,6 +130,17 @@ export interface QueryExecutor<T, S extends keyof T = keyof T> {
   delete(options?: { force?: boolean }): Promise<void>;
   /** 批量插入多行 */
   batchInsert(rows: Partial<T>[], fields?: string[]): Promise<void>;
+  /**
+   * 结构化 upsert（INSERT ... ON CONFLICT）。
+   * @param rows — 待 upsert 的行数据（所有行必须具有相同的字段键）
+   * @param conflictColumns — 触发冲突的唯一约束列（必须包含在行字段中）
+   * @param updateColumns — 冲突时更新的列（缺省或空数组时退化为 DO NOTHING）
+   */
+  upsert(
+    rows: Partial<T>[],
+    conflictColumns: string[],
+    updateColumns?: string[],
+  ): Promise<void>;
   /** 强制物理删除 */
   hardDelete(): Promise<void>;
   /** 恢复被软删除的行 */
@@ -309,6 +320,21 @@ function createQueryExecutor<T>(
           actualFields,
         );
         const { text, params } = batchBuilder.toSQL();
+        await executor(text, params);
+      },
+
+      async upsert(
+        rows: Partial<T>[],
+        conflictColumns: string[],
+        updateColumns?: string[],
+      ): Promise<void> {
+        if (rows.length === 0) return;
+        const upsertBuilder = nextBuilder.upsert(
+          rows as Record<string, unknown>[],
+          conflictColumns,
+          updateColumns,
+        );
+        const { text, params } = upsertBuilder.toSQL();
         await executor(text, params);
       },
 
