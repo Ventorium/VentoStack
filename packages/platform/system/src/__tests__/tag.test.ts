@@ -45,7 +45,7 @@ describe('TagService', () => {
   test('update on missing tag throws 404', async () => {
     const s = setup();
     s.results.set('SELECT', []);
-    expect(s.tagService.update('t404', { name: '不存在' })).rejects.toThrow('标签不存在');
+    await expect(s.tagService.update('t404', { name: '不存在' })).rejects.toThrow('标签不存在');
   });
 
   test('list filters by name', async () => {

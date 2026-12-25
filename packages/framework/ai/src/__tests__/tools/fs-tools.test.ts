@@ -93,7 +93,7 @@ describe("ls tool", () => {
         ls: mock(async () => { throw new Error("KB not found"); }),
       });
       const tool = createFsLsTool(kb, KB_ID);
-      expect(tool.handler({})).rejects.toThrow("KB not found");
+      await expect(tool.handler({})).rejects.toThrow("KB not found");
     });
   });
 
@@ -189,7 +189,7 @@ describe("find tool", () => {
         find: mock(async () => { throw new Error("search failed"); }),
       });
       const tool = createFsFindTool(kb, KB_ID);
-      expect(tool.handler({})).rejects.toThrow("search failed");
+      await expect(tool.handler({})).rejects.toThrow("search failed");
     });
   });
 
@@ -242,7 +242,7 @@ describe("grep tool", () => {
         grep: mock(async () => { throw new Error("grep failed"); }),
       });
       const tool = createFsGrepTool(kb, KB_ID);
-      expect(tool.handler({ query: "test" })).rejects.toThrow("grep failed");
+      await expect(tool.handler({ query: "test" })).rejects.toThrow("grep failed");
     });
   });
 
@@ -289,7 +289,7 @@ describe("head tool", () => {
         head: mock(async () => { throw new Error("file not found"); }),
       });
       const tool = createFsHeadTool(kb, KB_ID);
-      expect(tool.handler({ path: "missing.md" })).rejects.toThrow("file not found");
+      await expect(tool.handler({ path: "missing.md" })).rejects.toThrow("file not found");
     });
   });
 
@@ -336,7 +336,7 @@ describe("tail tool", () => {
         tail: mock(async () => { throw new Error("file not found"); }),
       });
       const tool = createFsTailTool(kb, KB_ID);
-      expect(tool.handler({ path: "missing.md" })).rejects.toThrow("file not found");
+      await expect(tool.handler({ path: "missing.md" })).rejects.toThrow("file not found");
     });
   });
 

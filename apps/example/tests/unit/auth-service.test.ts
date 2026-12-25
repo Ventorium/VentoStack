@@ -79,7 +79,7 @@ describe("auth-service", () => {
   });
 
   test("loginUser throws for invalid email", async () => {
-    expect(
+    await expect(
       authService.loginUser({
         email: "nonexistent@example.com",
         password: "password123",
@@ -94,7 +94,7 @@ describe("auth-service", () => {
       password: "password123",
     });
 
-    expect(
+    await expect(
       authService.loginUser({
         email: "dave@example.com",
         password: "wrongpassword",

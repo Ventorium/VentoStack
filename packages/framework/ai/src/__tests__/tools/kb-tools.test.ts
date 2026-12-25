@@ -100,7 +100,7 @@ describe("kb-browse tool", () => {
         ls: mock(async () => { throw new Error("KB not found"); }),
       });
       const tool = createKBBrowseTool({ kbService: kb, tenantId: TENANT_ID });
-      expect(tool.handler({ kbId: "invalid" })).rejects.toThrow("KB not found");
+      await expect(tool.handler({ kbId: "invalid" })).rejects.toThrow("KB not found");
     });
   });
 
@@ -202,7 +202,7 @@ describe("kb-search tool", () => {
         grep: mock(async () => { throw new Error("search error"); }),
       });
       const tool = createKBSearchTool({ kbService: kb, tenantId: TENANT_ID });
-      expect(tool.handler({ kbId: "kb-1", query: "test" })).rejects.toThrow("search error");
+      await expect(tool.handler({ kbId: "kb-1", query: "test" })).rejects.toThrow("search error");
     });
   });
 

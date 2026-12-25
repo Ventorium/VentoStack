@@ -114,7 +114,7 @@ describe('PasskeyService', () => {
       const s = setup();
       s.results.set('COUNT', [{ count: 3 }]);
 
-      expect(s.passkeyService.beginRegistration('user-1')).rejects.toThrow(
+      await expect(s.passkeyService.beginRegistration('user-1')).rejects.toThrow(
         '最多只能注册 3 个通行密钥',
       );
     });

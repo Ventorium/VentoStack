@@ -196,7 +196,7 @@ describe("Session.fork（对齐参考实现）", () => {
   test("fork rejects non-message targets", async () => {
     const { session } = await buildSession(["a"]);
     const nameEntryId = await session.appendSessionName("my session");
-    expect(
+    await expect(
       session.fork(
         { filePath: join(tempDir, "fork4.jsonl"), sessionId: "fork-4" },
         { entryId: nameEntryId },

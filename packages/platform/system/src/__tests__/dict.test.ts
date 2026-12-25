@@ -110,7 +110,7 @@ describe('DictService', () => {
     const s = setup();
     // Mock the SELECT to return system type
     s.results.set('SELECT', [{ is_system: true }]);
-    expect(s.dictService.updateType('sys_status', { name: '状态v2' })).rejects.toThrow(
+    await expect(s.dictService.updateType('sys_status', { name: '状态v2' })).rejects.toThrow(
       '系统内置字典类型不可修改',
     );
   });
@@ -145,14 +145,14 @@ describe('DictService', () => {
     const s = setup();
     // Mock the SELECT to return system type
     s.results.set('SELECT', [{ is_system: true }]);
-    expect(s.dictService.deleteType('sys_status')).rejects.toThrow('系统内置字典类型不可删除');
+    await expect(s.dictService.deleteType('sys_status')).rejects.toThrow('系统内置字典类型不可删除');
   });
 
   test('updateData rejects system dict data', async () => {
     const s = setup();
     // Mock the SELECT to return system data
     s.results.set('SELECT', [{ type_code: 'sys_status', is_system: true }]);
-    expect(s.dictService.updateData('dd1', { label: '新标签' })).rejects.toThrow(
+    await expect(s.dictService.updateData('dd1', { label: '新标签' })).rejects.toThrow(
       '系统内置字典数据不可修改',
     );
   });
@@ -161,7 +161,7 @@ describe('DictService', () => {
     const s = setup();
     // Mock the SELECT to return system data
     s.results.set('SELECT', [{ type_code: 'sys_status', is_system: true }]);
-    expect(s.dictService.deleteData('dd1')).rejects.toThrow('系统内置字典数据不可删除');
+    await expect(s.dictService.deleteData('dd1')).rejects.toThrow('系统内置字典数据不可删除');
   });
 
   // ===== 404 回归：不存在的资源统一返回 NotFoundError =====
@@ -169,7 +169,7 @@ describe('DictService', () => {
   test('updateType on missing type throws 404', async () => {
     const s = setup();
     s.results.set('SELECT', []);
-    expect(s.dictService.updateType('nonexistent', { name: 'x' })).rejects.toThrow(
+    await expect(s.dictService.updateType('nonexistent', { name: 'x' })).rejects.toThrow(
       '字典类型不存在',
     );
   });
@@ -177,18 +177,18 @@ describe('DictService', () => {
   test('deleteType on missing type throws 404', async () => {
     const s = setup();
     s.results.set('SELECT', []);
-    expect(s.dictService.deleteType('nonexistent')).rejects.toThrow('字典类型不存在');
+    await expect(s.dictService.deleteType('nonexistent')).rejects.toThrow('字典类型不存在');
   });
 
   test('updateData on missing data throws 404', async () => {
     const s = setup();
     s.results.set('SELECT', []);
-    expect(s.dictService.updateData('dd404', { label: 'x' })).rejects.toThrow('字典数据不存在');
+    await expect(s.dictService.updateData('dd404', { label: 'x' })).rejects.toThrow('字典数据不存在');
   });
 
   test('deleteData on missing data throws 404', async () => {
     const s = setup();
     s.results.set('SELECT', []);
-    expect(s.dictService.deleteData('dd404')).rejects.toThrow('字典数据不存在');
+    await expect(s.dictService.deleteData('dd404')).rejects.toThrow('字典数据不存在');
   });
 });

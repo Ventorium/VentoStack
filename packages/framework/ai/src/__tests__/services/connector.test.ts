@@ -126,7 +126,7 @@ describe("connectorService", () => {
     const { service } = makeMcpService();
     const svc = createConnectorService({ db, mcpServerService: service, stateStore: makeStateStore() });
 
-    expect(svc.connectWithCredentials("notion", USER, {}, TENANT)).rejects.toThrow();
+    await expect(svc.connectWithCredentials("notion", USER, {}, TENANT)).rejects.toThrow();
   });
 
   test("disconnect 他人绑定抛 403", async () => {
@@ -145,7 +145,7 @@ describe("connectorService", () => {
     const { service } = makeMcpService();
     const svc = createConnectorService({ db, mcpServerService: service, stateStore: makeStateStore() });
 
-    expect(svc.disconnect("bind-1", USER, TENANT)).rejects.toThrow(/无权/);
+    await expect(svc.disconnect("bind-1", USER, TENANT)).rejects.toThrow(/无权/);
   });
 
   test("resolveAuthHeaders revoked/expired 返回 null（fail-closed）", async () => {

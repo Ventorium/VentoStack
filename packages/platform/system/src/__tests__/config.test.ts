@@ -76,7 +76,7 @@ describe('ConfigService', () => {
     const s = setup();
     // mock SELECT 返回受保护的 key
     s.results.set('SELECT', [{ key: 'sys_site_name' }]);
-    expect(s.configService.delete('cfg-protected')).rejects.toThrow('不允许删除');
+    await expect(s.configService.delete('cfg-protected')).rejects.toThrow('不允许删除');
   });
 
   test.each(['sys_register_enabled', 'sys_dept_enabled'])(
@@ -84,7 +84,7 @@ describe('ConfigService', () => {
     async (key) => {
       const s = setup();
       s.results.set('SELECT', [{ key }]);
-      expect(s.configService.delete('cfg-protected')).rejects.toThrow('不允许删除');
+      await expect(s.configService.delete('cfg-protected')).rejects.toThrow('不允许删除');
     },
   );
 
@@ -92,7 +92,7 @@ describe('ConfigService', () => {
     const s = setup();
     // mock SELECT 返回空
     s.results.set('SELECT', []);
-    expect(s.configService.update('cfg-nonexistent', { value: 'x' })).rejects.toThrow(
+    await expect(s.configService.update('cfg-nonexistent', { value: 'x' })).rejects.toThrow(
       'Config not found',
     );
   });
@@ -101,7 +101,7 @@ describe('ConfigService', () => {
     const s = setup();
     // mock SELECT 返回空
     s.results.set('SELECT', []);
-    expect(s.configService.delete('cfg-nonexistent')).rejects.toThrow('Config not found');
+    await expect(s.configService.delete('cfg-nonexistent')).rejects.toThrow('Config not found');
   });
 
   test('refreshCache clears cached value', async () => {

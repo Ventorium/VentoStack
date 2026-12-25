@@ -82,12 +82,12 @@ describe("createSSRFGuard", () => {
 
   test("safeFetch throws on blocked URL", async () => {
     const guard = createSSRFGuard();
-    expect(guard.safeFetch("http://127.0.0.1/admin")).rejects.toThrow("SSRF blocked");
+    await expect(guard.safeFetch("http://127.0.0.1/admin")).rejects.toThrow("SSRF blocked");
   });
 
   test("safeFetch blocks hostnames that resolve to loopback addresses", async () => {
     const guard = createSSRFGuard();
-    expect(guard.safeFetch("http://localhost/admin")).rejects.toThrow("SSRF blocked");
+    await expect(guard.safeFetch("http://localhost/admin")).rejects.toThrow("SSRF blocked");
   });
 
   test("custom blocked CIDRs", () => {

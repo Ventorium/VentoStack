@@ -61,7 +61,7 @@ describe('createExpertHubService', () => {
         ['https://hub.test/files/manifest.json', jsonResponse({ ...validManifest, evil: true })],
       ]),
     );
-    expect(hub.fetchManifest()).rejects.toThrow(ExpertHubError);
+    await expect(hub.fetchManifest()).rejects.toThrow(ExpertHubError);
   });
 
   test('fetchManifest 拒绝非法 slug', async () => {
@@ -76,7 +76,7 @@ describe('createExpertHubService', () => {
         ],
       ]),
     );
-    expect(hub.fetchManifest()).rejects.toThrow(ExpertHubError);
+    await expect(hub.fetchManifest()).rejects.toThrow(ExpertHubError);
   });
 
   test('fetchManifest 拒绝引用未定义分类', async () => {
@@ -91,7 +91,7 @@ describe('createExpertHubService', () => {
         ],
       ]),
     );
-    expect(hub.fetchManifest()).rejects.toThrow(ExpertHubError);
+    await expect(hub.fetchManifest()).rejects.toThrow(ExpertHubError);
   });
 
   test('fetchManifest 拒绝穿越路径的 promptFile', async () => {
@@ -106,7 +106,7 @@ describe('createExpertHubService', () => {
         ],
       ]),
     );
-    expect(hub.fetchManifest()).rejects.toThrow(ExpertHubError);
+    await expect(hub.fetchManifest()).rejects.toThrow(ExpertHubError);
   });
 
   test('fetchPrompt 通过 sha256 校验', async () => {
@@ -124,7 +124,7 @@ describe('createExpertHubService', () => {
     const hub = hubWith(
       new Map([['https://hub.test/files/backend-architect.md', new Response('tampered')]]),
     );
-    expect(hub.fetchPrompt(validMeta)).rejects.toThrow(/sha256/);
+    await expect(hub.fetchPrompt(validMeta)).rejects.toThrow(/sha256/);
   });
 
   test('manifest 缓存生效（第二次不发请求）', async () => {
@@ -186,7 +186,7 @@ describe('createExpertHubService', () => {
         ],
       ]),
     );
-    expect(hub.fetchManifest()).rejects.toThrow(/members/);
+    await expect(hub.fetchManifest()).rejects.toThrow(/members/);
   });
 
   test('fetchManifest 拒绝带 members 的 agent', async () => {
@@ -201,7 +201,7 @@ describe('createExpertHubService', () => {
         ],
       ]),
     );
-    expect(hub.fetchManifest()).rejects.toThrow(/members/);
+    await expect(hub.fetchManifest()).rejects.toThrow(/members/);
   });
 
   test('fetchManifest 拒绝引用不存在成员的 team', async () => {
@@ -218,7 +218,7 @@ describe('createExpertHubService', () => {
         ],
       ]),
     );
-    expect(hub.fetchManifest()).rejects.toThrow(/ghost/);
+    await expect(hub.fetchManifest()).rejects.toThrow(/ghost/);
   });
 
   test('fetchManifest 拒绝嵌套 team 成员', async () => {
@@ -242,7 +242,7 @@ describe('createExpertHubService', () => {
         ],
       ]),
     );
-    expect(hub.fetchManifest()).rejects.toThrow(/agent/);
+    await expect(hub.fetchManifest()).rejects.toThrow(/agent/);
   });
 
   // ---- manifest 签名 ----
@@ -276,9 +276,9 @@ describe('createExpertHubService', () => {
         return jsonResponse({ ...validManifest, version: '9.9.9' });
       }) as typeof fetch,
     });
-    expect(tampered.fetchManifest()).rejects.toThrow(/签名/);
+    await expect(tampered.fetchManifest()).rejects.toThrow(/签名/);
 
     const missing = makeHub(new Response('not found', { status: 404 }));
-    expect(missing.fetchManifest()).rejects.toThrow(/manifest\.sig/);
+    await expect(missing.fetchManifest()).rejects.toThrow(/manifest\.sig/);
   });
 });
