@@ -552,20 +552,22 @@ export function createSystemModule(deps: SystemModuleDeps): SystemModule {
             const body = await parseBody(ctx.request);
             const ids = (body.ids as string[]) ?? [];
             if (ids.length > 100) return fail('批量操作数量不能超过 100', 400);
+            // 单次租户作用域预取被占用的角色，替代逐条 N+1 计数查询
+            const usedLinks = await db
+              .query(UserRoleModel)
+              .where('tenant_id', '=', tenantId)
+              .where('role_id', 'IN', ids)
+              .select('role_id')
+              .list();
+            const usedRoleIds = new Set(usedLinks.map((link) => link.role_id));
             let successCount = 0;
             let skipped = 0;
             for (const id of ids) {
+              if (usedRoleIds.has(id)) {
+                skipped++;
+                continue;
+              }
               try {
-                // Check if role has users assigned
-                const count = await db
-                  .query(UserRoleModel)
-                  .where('tenant_id', '=', tenantId)
-                  .where('role_id', '=', id)
-                  .count();
-                if (count > 0) {
-                  skipped++;
-                  continue;
-                }
                 await roleService.delete(id);
                 successCount++;
               } catch {
@@ -750,19 +752,20 @@ export function createSystemModule(deps: SystemModuleDeps): SystemModule {
             const body = await parseBody(ctx.request);
             const ids = (body.ids as string[]) ?? [];
             if (ids.length > 100) return fail('批量操作数量不能超过 100', 400);
+            // 单次租户作用域预取仍有子部门的父部门，替代逐条 N+1 计数查询
+            const parentRows = (await db.raw(
+              'SELECT parent_id FROM sys_dept WHERE tenant_id = $1 AND parent_id = ANY($2) AND deleted_at IS NULL',
+              [tenantId, ids],
+            )) as Array<{ parent_id: string }>;
+            const hasChildrenIds = new Set(parentRows.map((row) => row.parent_id));
             let successCount = 0;
             let skipped = 0;
             for (const id of ids) {
+              if (hasChildrenIds.has(id)) {
+                skipped++;
+                continue;
+              }
               try {
-                // Check if dept has children
-                const children = (await db.raw(
-                  'SELECT COUNT(*) as cnt FROM sys_dept WHERE tenant_id = $1 AND parent_id = $2 AND deleted_at IS NULL',
-                  [tenantId, id],
-                )) as Array<{ cnt: number }>;
-                if (Number(children[0]?.cnt ?? 0) > 0) {
-                  skipped++;
-                  continue;
-                }
                 await deptService.delete(id);
                 successCount++;
               } catch {
@@ -1116,14 +1119,22 @@ export function createSystemModule(deps: SystemModuleDeps): SystemModule {
             const body = await parseBody(ctx.request);
             const ids = (body.ids as string[]) ?? [];
             if (ids.length > 100) return fail('批量操作数量不能超过 100', 400);
+            // 单次租户作用域预取通知状态，替代逐条 N+1 查询；重复 ID 计入 skipped
+            const statusRows = (await db.raw(
+              'SELECT id, status FROM sys_notice WHERE tenant_id = $1 AND id = ANY($2) AND deleted_at IS NULL',
+              [tenantId, ids],
+            )) as Array<{ id: string; status: number }>;
+            const statusById = new Map(statusRows.map((row) => [row.id, row.status]));
+            const processed = new Set<string>();
             let successCount = 0;
             let skipped = 0;
             for (const id of ids) {
-              const rows = (await db.raw(
-                'SELECT status FROM sys_notice WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL',
-                [tenantId, id],
-              )) as Array<{ status: number }>;
-              if (!rows.length || rows[0]!.status !== 1) {
+              if (processed.has(id)) {
+                skipped++;
+                continue;
+              }
+              processed.add(id);
+              if (statusById.get(id) !== 1) {
                 skipped++;
                 continue;
               }
@@ -1833,6 +1844,17 @@ export function createSystemModule(deps: SystemModuleDeps): SystemModule {
       const targetStatus = body.status as number;
       const user = ctx.user as { id: string };
       const mutableIds = await dataScopeResolver.filterMutableUserIds(ctx.user as AuthUser, ids);
+      // 单次租户作用域预取目标状态，替代逐条 N+1 查询（数据范围为空时直接跳过全部）
+      const statusById = new Map<string, number>();
+      if (mutableIds.size > 0) {
+        const statusRows = await db
+          .query(UserModel)
+          .where('tenant_id', '=', tenantId)
+          .where('id', 'IN', [...mutableIds])
+          .select('id', 'status')
+          .list();
+        for (const row of statusRows) statusById.set(row.id, row.status);
+      }
       let successCount = 0;
       let skipped = 0;
       for (const id of ids) {
@@ -1844,13 +1866,8 @@ export function createSystemModule(deps: SystemModuleDeps): SystemModule {
           skipped++;
           continue;
         }
-        const row = await db
-          .query(UserModel)
-          .where('tenant_id', '=', tenantId)
-          .where('id', '=', id)
-          .select('status')
-          .get();
-        if (!row || row.status === targetStatus) {
+        const currentStatus = statusById.get(id);
+        if (currentStatus === undefined || currentStatus === targetStatus) {
           skipped++;
           continue;
         }
